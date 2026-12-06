@@ -6,6 +6,7 @@ namespace App\Command;
 
 use App\Api\GatewayException;
 use App\Repository\ChargeRepository;
+use App\Webhooks\ChargeCancellation;
 use App\Webhooks\ChargeSettlement;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -19,12 +20,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Simulates the bank confirming (or rejecting) a pending Pix/boleto charge,
  * like the dashboard buttons that arrive in M3.
  */
-#[AsCommand(name: 'gateway:charge:settle', description: 'Settle a pending Pix/boleto charge as paid or failed (simulated bank outcome)')]
+#[AsCommand(name: 'gateway:charge:settle', description: 'Simulate bank outcome for a charge: paid, failed or refund-complete')]
 class SettleChargeCommand extends Command
 {
     public function __construct(
         private ChargeRepository $charges,
         private ChargeSettlement $settlement,
+        private ChargeCancellation $cancellation,
     ) {
         parent::__construct();
     }
@@ -33,7 +35,7 @@ class SettleChargeCommand extends Command
     {
         $this
             ->addArgument('charge-id', InputArgument::REQUIRED, 'Charge id (ch_...)')
-            ->addOption('outcome', null, InputOption::VALUE_REQUIRED, 'paid or failed', ChargeSettlement::OUTCOME_PAID)
+            ->addOption('outcome', null, InputOption::VALUE_REQUIRED, 'paid, failed or refund-complete', ChargeSettlement::OUTCOME_PAID)
         ;
     }
 
@@ -42,8 +44,12 @@ class SettleChargeCommand extends Command
         $style = new SymfonyStyle($input, $output);
 
         $outcome = (string) $input->getOption('outcome');
-        if (!in_array($outcome, [ChargeSettlement::OUTCOME_PAID, ChargeSettlement::OUTCOME_FAILED], true)) {
-            $style->error('outcome must be "paid" or "failed"');
+        if (!in_array($outcome, [
+            ChargeSettlement::OUTCOME_PAID,
+            ChargeSettlement::OUTCOME_FAILED,
+            'refund-complete',
+        ], true)) {
+            $style->error('outcome must be "paid", "failed" or "refund-complete"');
 
             return Command::FAILURE;
         }
@@ -54,7 +60,11 @@ class SettleChargeCommand extends Command
             throw new GatewayException(\sprintf('charge not found: %s', $chargeId), 404);
         }
 
-        $result = $this->settlement->settle($charge, $outcome);
+        $result = match ($outcome) {
+            ChargeSettlement::OUTCOME_PAID => $this->settlement->settle($charge, ChargeSettlement::OUTCOME_PAID, 'Paid via simulate command'),
+            ChargeSettlement::OUTCOME_FAILED => $this->settlement->settle($charge, ChargeSettlement::OUTCOME_FAILED, 'Rejected via simulate command'),
+            'refund-complete' => $this->cancellation->completeRefund($charge),
+        };
 
         if ($result['charge'] === null) {
             $style->warning(\sprintf('charge %s is already terminal (%s); nothing to do', $chargeId, $charge->getStatus()));

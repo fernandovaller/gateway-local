@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Webhooks;
+
+use App\Api\GatewayException;
+use App\Api\IdGenerator;
+use App\Api\OrderStatusSync;
+use App\Entity\Charge;
+use App\Entity\Order;
+use App\Entity\Transaction;
+use App\Webhooks\WebhookDispatcher;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Charge cancellation (void) and refund flow, mirroring the real gateway's
+ * DELETE /charges/{id} semantics:
+ *
+ * - pending charge  -> charge 'canceled', transaction 'canceled',
+ *                      order eventually 'canceled' (+ order.canceled)
+ * - paid credit card -> charge 'canceled' immediately, NEW transaction
+ *                      'refunded' with operation_type 'cancel'
+ *                      (+ charge.refunded, order 'canceled' when fully refunded)
+ * - paid pix/boleto  -> charge 'processing', NEW transaction
+ *                      'pending_refund' (+ charge.processing); the refund is
+ *                      completed later (real acquirer lag) — dashboard button
+ *                      or gateway:charge:settle --outcome=refund-complete
+ */
+class ChargeCancellation
+{
+    public function __construct(
+        private EntityManagerInterface $em,
+        private WebhookDispatcher $webhooks,
+        private ?LoggerInterface $logger = null,
+    ) {
+    }
+
+    /**
+     * Cancels a pending charge before payment (void).
+     *
+     * @return array{charge: string, order: string}
+     */
+    public function cancelPending(Charge $charge, ?string $reason = null): array
+    {
+        $this->assertMutable($charge, [Charge::STATUS_PENDING]);
+        $order = $charge->getOrder();
+        $orderWasCanceled = $order->getStatus() === Order::STATUS_CANCELED;
+
+        $transaction = $charge->getLastTransaction();
+        $transaction?->setStatus(Transaction::STATUS_CANCELED);
+        $transaction?->setGatewayResponse([
+            'code' => 'canceled',
+            'message' => $reason !== null ? 'Canceled (reason '.$reason.')' : 'Canceled',
+        ]);
+
+        $charge->setStatus(Charge::STATUS_CANCELED);
+        $charge->setCanceledAmount($charge->getAmount());
+
+        $orderStatus = OrderStatusSync::sync($order);
+        $this->em->flush();
+
+        $this->webhooks->dispatch(WebhookEvents::CHARGE_CANCELED, $charge);
+        if ($orderStatus === Order::STATUS_CANCELED && !$orderWasCanceled) {
+            $this->webhooks->dispatch(WebhookEvents::ORDER_CANCELED, $order);
+        }
+
+        $this->logger?->info('Charge canceled before payment', ['charge' => $charge->getId(), 'reason' => $reason]);
+
+        return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
+    }
+
+    /**
+     * Refunds a paid charge (estorno). Credit card settles immediately;
+     * pix/boleto enter 'processing' with a pending_refund transaction.
+     *
+     * @return array{charge: string, order: string}
+     */
+    public function refund(Charge $charge, ?string $reason = null): array
+    {
+        $this->assertMutable($charge, [Charge::STATUS_PAID]);
+        $order = $charge->getOrder();
+        $source = $charge->getLastTransaction();
+
+        $refundTx = new Transaction(IdGenerator::transactionId());
+        $refundTx->setTransactionType($source?->getTransactionType() ?? $charge->getPaymentMethod());
+        $refundTx->setAmount($charge->getAmount());
+        $refundTx->setInstallments($source?->getInstallments() ?? 1);
+        $refundTx->setOperationType('cancel');
+        $refundTx->setCard($source?->getCard());
+        $refundTx->setAcquirerName($source?->getAcquirerName());
+        $refundTx->setAcquirerTid($source?->getAcquirerTid());
+        $refundTx->setAcquirerNsu($source?->getAcquirerNsu());
+        if ($charge->getPaymentMethod() === Transaction::TYPE_CREDIT_CARD) {
+            // Acquirer refunds settle synchronously.
+            $refundTx->setStatus(Transaction::STATUS_REFUNDED);
+            $refundTx->setSuccess(true);
+            $refundTx->setAcquirerReturnCode('0000');
+            $refundTx->setAcquirerMessage($reason !== null ? 'Refunded (reason '.$reason.')' : 'Refunded');
+            $refundTx->setGatewayResponse(['code' => '0000', 'message' => 'Refunded']);
+
+            $charge->setStatus(Charge::STATUS_CANCELED);
+            $charge->setCanceledAmount($charge->getAmount());
+        } else {
+            // Pix/boleto refunds lag at the acquirer.
+            $refundTx->setStatus(Transaction::STATUS_PENDING_REFUND);
+            $refundTx->setSuccess(false);
+
+            $charge->setStatus(Charge::STATUS_PROCESSING);
+        }
+
+        $charge->addTransaction($refundTx);
+
+        $orderStatus = OrderStatusSync::sync($order);
+        $this->em->flush();
+
+        if ($charge->getStatus() === Charge::STATUS_CANCELED) {
+            $this->webhooks->dispatch(WebhookEvents::CHARGE_REFUNDED, $charge);
+        } else {
+            $this->webhooks->dispatch(WebhookEvents::CHARGE_PROCESSING, $charge);
+        }
+        $this->maybeDispatchOrderCanceled($order, $orderStatus);
+
+        $this->logger?->info('Charge refund started', ['charge' => $charge->getId(), 'method' => $charge->getPaymentMethod()]);
+
+        return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
+    }
+
+    /**
+     * Completes an in-flight pix/boleto refund: 'processing' -> 'canceled'.
+     *
+     * @return array{charge: string, order: string}
+     */
+    public function completeRefund(Charge $charge): array
+    {
+        $this->assertMutable($charge, [Charge::STATUS_PROCESSING]);
+
+        $refundTx = $charge->getLastTransaction();
+        if ($refundTx === null || $refundTx->getStatus() !== Transaction::STATUS_PENDING_REFUND) {
+            throw new GatewayException('charge has no pending refund to complete', 400);
+        }
+
+        $refundTx->setStatus(Transaction::STATUS_REFUNDED);
+        $refundTx->setSuccess(true);
+        $refundTx->setAcquirerReturnCode('0000');
+        $refundTx->setAcquirerMessage('Refund completed (simulated)');
+        $refundTx->setGatewayResponse(['code' => '0000', 'message' => 'Refund completed']);
+
+        $charge->setStatus(Charge::STATUS_CANCELED);
+        $charge->setCanceledAmount($charge->getAmount());
+
+        $orderStatus = OrderStatusSync::sync($order = $charge->getOrder());
+        $this->em->flush();
+
+        $this->webhooks->dispatch(WebhookEvents::CHARGE_REFUNDED, $charge);
+        $this->maybeDispatchOrderCanceled($order, $orderStatus);
+
+        return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
+    }
+
+    private function maybeDispatchOrderCanceled(Order $order, string $orderStatus): void
+    {
+        if ($orderStatus === Order::STATUS_CANCELED) {
+            $this->webhooks->dispatch(WebhookEvents::ORDER_CANCELED, $order);
+        }
+    }
+
+    private function assertMutable(Charge $charge, array $allowedFrom): void
+    {
+        if (!in_array($charge->getStatus(), $allowedFrom, true)) {
+            throw new GatewayException(
+                \sprintf('charge %s is in status "%s"; operation allowed from: %s', $charge->getId(), $charge->getStatus(), implode(', ', $allowedFrom)),
+                400,
+            );
+        }
+    }
+}

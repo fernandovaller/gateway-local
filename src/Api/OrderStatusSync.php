@@ -9,7 +9,7 @@ use App\Entity\Order;
 
 /**
  * Recomputes order status/paid amounts from its charges (single source of
- * truth shared by the order handler and the settlement service).
+ * truth shared by the order handler and the settlement services).
  */
 final class OrderStatusSync
 {
@@ -19,24 +19,30 @@ final class OrderStatusSync
     public static function sync(Order $order): string
     {
         $paidTotal = 0;
-        $failed = 0;
+        $counts = [Charge::STATUS_PENDING => 0, Charge::STATUS_PROCESSING => 0, Charge::STATUS_FAILED => 0, Charge::STATUS_CANCELED => 0, Charge::STATUS_PAID => 0];
 
         foreach ($order->getCharges() as $charge) {
             $paidTotal += $charge->getPaidAmount();
-            if ($charge->getStatus() === Charge::STATUS_FAILED) {
-                $failed++;
-            }
+            $counts[$charge->getStatus()] ??= 0;
+            $counts[$charge->getStatus()]++;
         }
 
         $order->setPaidAmount($paidTotal);
 
-        if ($order->getAmount() > 0 && $paidTotal >= $order->getAmount()) {
+        $allCanceled = $counts[Charge::STATUS_CANCELED] === $order->getCharges()->count()
+            && $order->getCharges()->count() > 0;
+
+        if ($order->getAmount() > 0 && $paidTotal >= $order->getAmount() && !$allCanceled) {
             $order->setStatus(Order::STATUS_PAID);
             if ($order->getPaidAt() === null) {
                 $order->setPaidAt(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
             }
-        } elseif ($order->getCharges()->count() > 0 && $failed === $order->getCharges()->count()) {
+        } elseif ($counts[Charge::STATUS_PENDING] + $counts[Charge::STATUS_PROCESSING] > 0) {
+            $order->setStatus(Order::STATUS_PENDING);
+        } elseif ($counts[Charge::STATUS_FAILED] > 0) {
             $order->setStatus(Order::STATUS_FAILED);
+        } elseif ($allCanceled) {
+            $order->setStatus(Order::STATUS_CANCELED);
         } else {
             $order->setStatus(Order::STATUS_PENDING);
         }
