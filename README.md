@@ -100,6 +100,13 @@ Chaves extras (uma por projeto) no dashboard → **Chaves**.
 Fora de Luhn ou expirado → `400` na criação, como no gateway real. Cartões
 salvos no vault (`card_id`) mantêm o desenlace pelos 4 últimos dígitos.
 
+### Comportamento por chave (aba Chaves)
+
+Cada `sk_local_…` pode carregar cenários: **recusar cartões** (toda cobrança
+com cartão falha com `declined_by_policy` — reproduz "antifraude fora do ar"
+sem mexer nos cartões de teste) e **latência artificial** em ms nas respostas
+de `/core/v5` (para testar timeouts do HTTP client do seu projeto).
+
 ## Pix e Boleto (assíncronos)
 
 Ambos entram `pending` (charge `pending_payment`) com artefatos fake porém
@@ -143,6 +150,9 @@ bin/console gateway:worker --once   # um tick só (cron / testes)
   sobre `"<t>.<payload>"` com `GATEWAY_WEBHOOK_SECRET`.
 - Retries com backoff: 15s → 60s → 5min → 15min → 30min (máx. 5 tentativas),
   depois status `failed`. Reenvio manual pelo dashboard.
+- **Cenários**: por endpoint, modo *caos* — `fail` (500 sintético que exercita
+  o retry), `timeout` (sem resposta após N s) e `slow` (entrega atrasada);
+  no dashboard ou `"chaos_mode": "fail", "chaos_seconds": 15` no JSON.
 
 Verificação no projeto que recebe (copie `src/Webhooks/Signature.php` — é
 zero-dependência):
@@ -220,8 +230,19 @@ opcional (estorno parcial não simulado):
 | Estado da cobrança | Resultado |
 |---|---|
 | `pending` | void: charge `canceled`, tx `canceled`, order → `canceled` |
+| `authorized_pending_capture` | void (cancela a autorização) |
 | `paid` (cartão) | estorno imediato: charge `canceled` + **nova** tx `refunded` (`operation_type: cancel`) |
 | `paid` (pix/boleto) | estorno em 2 fases: charge `processing` + tx `pending_refund` → complete depois (botão do dashboard ou `--outcome=refund-complete`) |
+| `partial_refunded` | continua recebendo estornos parciais até zerar o saldo |
+
+**Parcial:** envie `amount` em centavos — a cobrança entra
+`partial_refunded`, `canceled_amount` acumula e o order permanece `paid`
+até o estorno total (então `canceled`).
+
+**Chargeback** (ferramenta do simulador): `POST /core/v5/charges/{id}/chargeback`
+em cobrança paga → `chargedback` + evento `chargeback.received` (nome que o
+gateway real adota no lugar de `charge.chargedback`; a API oficial gerencia
+disputas pelo dashboard deles).
 
 Todas as cobranças canceladas/estornadas → order `canceled`.
 
@@ -252,8 +273,8 @@ Todas as cobranças canceladas/estornadas → order `canceled`.
 | `POST`/`GET` | `/core/v5/customers` · `GET`/`PUT`/`DELETE /customers/{id}` |
 | `POST`/`GET` | `/core/v5/customers/{id}/cards` · `GET /cards/{id}` |
 | `GET` | `/core/v5/charges` · `GET /charges/{id}` |
-| `DELETE` | `/core/v5/charges/{id}` |
-| `POST` | `/core/v5/charges/{id}/capture` — captura de pré-autorização (auth_only) |
+| `DELETE` | `/core/v5/charges/{id}` — cancela/estorna (parcial com `amount`) |
+| `POST` | `/core/v5/charges/{id}/capture` · `/core/v5/charges/{id}/chargeback` (simulador) |
 | `POST` | `/core/v5/tokens?appId=pk_…` — tokenização client-side |
 | `POST`/`GET` | `/core/v5/paymentlinks` · `GET`/`DELETE /paymentlinks/{id}` |
 | `GET` | `/payment-links/{id}` — checkout hospedado (público) · `POST .../pay · .../settle` |
