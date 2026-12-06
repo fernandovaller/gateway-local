@@ -1,0 +1,77 @@
+{% extends 'base.html.twig' %}
+{% from 'dashboard/orders.html.twig' import badge %}
+{% block title %}Pedido {{ order.id }}{% endblock %}
+
+{% block body %}
+<h1>Pedido <code>{{ order.id }}</code> {{ badge(order.status) }}</h1>
+
+<div class="card grid2">
+  <dl class="kv">
+    <dt>Código</dt><dd><code>{{ order.code ?? '—' }}</code></dd>
+    <dt>Total</dt><dd>R$ {{ (order.amount/100)|number_format(2, ',', '.') }} · pago R$ {{ (order.paidAmount/100)|number_format(2, ',', '.') }}</dd>
+    <dt>Cliente</dt>
+    <dd>{% if order.customer %}<a href="/dashboard/customers/{{ order.customer.id }}">{{ order.customer.name }}</a>{% else %}—{% endif %}</dd>
+    <dt>Itens</dt>
+    <dd>
+      {% for item in order.items %}
+        <div>{{ item.quantity }}× {{ item.description ?? item.code }} — R$ {{ (item.amount/100)|number_format(2, ',', '.') }}</div>
+      {% endfor %}
+    </dd>
+    <dt>Criado (UTC)</dt><dd class="muted">{{ order.createdAt|date('d/m/Y H:i:s') }}</dd>
+  </dl>
+  <dl class="kv">
+    <dt>Webhook</dt><dd class="muted">eventos entregues via <code>gateway:worker</code></dd>
+    <dt>Simulação (cartões)</dt><dd class="mono">…0002 aprova · …9995 sem saldo · …0010 antifraude · cvv 100 antifraude</dd>
+    <dt>Metadata</dt><dd class="mono">{{ order.metadata|json_encode|default('null') }}</dd>
+  </dl>
+</div>
+
+<h2>Cobranças</h2>
+{% for charge in order.charges %}
+<div class="card">
+  <table style="border:0">
+    <tr>
+      <th style="width:26%">Cobrança <code>{{ charge.id }}</code></th>
+      <th>Método</th><th>Valor</th><th>Estornado</th><th>Última transação</th><th>Ações</th>
+    </tr>
+    <tr>
+      <td>{{ badge(charge.status) }}</td>
+      <td>{{ charge.paymentMethod }}</td>
+      <td>R$ {{ (charge.amount/100)|number_format(2, ',', '.') }}</td>
+      <td>R$ {{ (charge.canceledAmount/100)|number_format(2, ',', '.') }}</td>
+      <td>
+        {% if charge.lastTransaction %}
+          <code>{{ charge.lastTransaction.id[:13] }}</code> {{ badge(charge.lastTransaction.status) }}
+          {% if charge.lastTransaction.qrCode %}
+            <div>Autorização: QR <a href="{{ charge.lastTransaction.qrCodeUrl }}">PNG</a> ·
+              <span class="muted">copia-e-cola:</span>
+              <code style="word-break:break-all">{{ charge.lastTransaction.qrCode[:42] }}…</code>
+            </div>
+            <div><img src="{{ charge.lastTransaction.qrCodeUrl }}" alt="QR Pix" width="96" style="border:6px solid #fff; box-shadow:0 0 0 1px var(--line); border-radius:6px"></div>
+          {% endif %}
+          {% if charge.lastTransaction.line %}
+            <div class="mono" style="word-break:break-all">linha: {{ charge.lastTransaction.line }}</div>
+            <div><a href="{{ charge.lastTransaction.url }}">documento do boleto</a></div>
+          {% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if charge.status == 'pending' %}
+          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/pay"><button class="tiny primary">Pagar</button></form>
+          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/fail"><button class="tiny danger">Falhar</button></form>
+          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/cancel"><button class="tiny">Cancelar</button></form>
+        {% elseif charge.status == 'paid' %}
+          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/refund"><button class="tiny danger">Estornar</button></form>
+        {% elseif charge.status == 'processing' %}
+          {% if charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
+            <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund"><button class="tiny">Concluir estorno</button></form>
+          {% endif %}
+        {% else %}
+          <span class="muted">terminal</span>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+</div>
+{% endfor %}
+{% endblock %}

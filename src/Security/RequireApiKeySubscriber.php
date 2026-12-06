@@ -38,7 +38,8 @@ class RequireApiKeySubscriber implements EventSubscriberInterface
 
         $isPublic = $path === '/core/v5/ping'
             || str_starts_with($path, '/core/v5/pix/qr-codes/')
-            || str_starts_with($path, '/core/v5/boleto/');
+            || str_starts_with($path, '/core/v5/boleto/')
+            || str_starts_with($path, '/core/inbox/');
 
         if ($isPublic || !str_starts_with($path, '/core/')) {
             return;

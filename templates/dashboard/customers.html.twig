@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+{% block title %}Clientes{% endblock %}
+{% block body %}
+<h1>Clientes</h1>
+<table>
+  <tr><th>Cliente</th><th>Documento</th><th>E-mail</th><th>Cartões</th><th>Criado (UTC)</th><th></th></tr>
+  {% for customer in customers %}
+  <tr>
+    <td><a href="/dashboard/customers/{{ customer.id }}"><code>{{ customer.id }}</code></a> {{ customer.name }}</td>
+    <td class="mono">{{ customer.documentType ?? '—' }} {{ customer.document ?? '' }}</td>
+    <td>{{ customer.email ?? '—' }}</td>
+    <td>{{ customer.cards|length }}</td>
+    <td class="muted">{{ customer.createdAt|date('d/m H:i:s') }}</td>
+    <td><a href="/dashboard/customers/{{ customer.id }}" class="tiny btn">Abrir</a></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">Nenhum cliente ainda.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

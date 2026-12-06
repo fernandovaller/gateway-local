@@ -1,0 +1,32 @@
+{% extends 'base.html.twig' %}
+{% block title %}Chaves de API{% endblock %}
+{% block body %}
+<h1>Chaves de API <span class="muted">(Basic Auth: username = chave)</span></h1>
+
+<div class="card">
+  <form method="post" action="/dashboard/api-keys" style="display:flex; gap:.6rem; align-items:end; flex-wrap:wrap;">
+    <div style="flex:1; min-width:220px">
+      <label>Rótulo</label>
+      <input type="text" name="label" placeholder="ex.: finfin dev">
+    </div>
+    <button type="submit" class="primary">Criar chave</button>
+  </form>
+</div>
+
+<table>
+  <tr><th>Rótulo</th><th>Chave</th><th>Ativa</th><th>Último uso (UTC)</th><th>Criada (UTC)</th><th></th></tr>
+  {% for key in keys %}
+  <tr>
+    <td>{{ key.label }}</td>
+    <td class="mono">{{ key.key }}</td>
+    <td>{% if key.active %}<span class="badge b-ok">ativa</span>{% else %}<span class="badge b-gray">inativa</span>{% endif %}</td>
+    <td class="muted">{{ key.lastUsedAt ? key.lastUsedAt|date('d/m H:i:s') : '—' }}</td>
+    <td class="muted">{{ key.createdAt|date('d/m H:i:s') }}</td>
+    <td>
+      <form class="inline" method="post" action="/dashboard/api-keys/{{ key.id }}/toggle"><button class="tiny">{{ key.active ? 'Desativar' : 'Ativar' }}</button></form>
+      <form class="inline" method="post" action="/dashboard/api-keys/{{ key.id }}/delete"><button class="tiny danger">Excluir</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
