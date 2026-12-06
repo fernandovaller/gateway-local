@@ -1,0 +1,60 @@
+{% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import when %}
+{% block page_title %}Logs de tráfego{% endblock %}
+{% block title %}Logs de tráfego{% endblock %}
+{% block body %}
+<div class="card mb-3 d-flex">
+  <div class="card-header d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <select onchange="if(this.value)location='/dashboard/logs?status='+this.value" class="form-select form-select-sm" style="width:auto">
+        <option value="">todos os status</option>
+        {% for s in [2, 4, 5] %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}xx</option>
+        {% endfor %}
+      </select>
+      <span class="text-secondary fs-6">o que os projetos mandaram e o que o gateway respondeu</span>
+    </div>
+    <form class="ms-auto d-inline" method="post" action="/dashboard/logs/clear">
+      <button class="btn btn-sm btn-outline-danger">limpar tudo</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table text-nowrap">
+      <thead><tr><th>Quando (UTC)</th><th>Método/rota</th><th>Status</th><th>Duração</th><th>Chave</th><th></th></tr></thead>
+      <tbody>
+      {% for entry in entries %}
+        <tr>
+          <td>{{ when(entry.createdAt) }}</td>
+          <td>
+            <span class="badge bg-azure-lt">{{ entry.method }}</span>
+            <code>{{ entry.path }}</code>
+            {% if entry.queryString %}<div class="text-secondary fs-6">?{{ entry.queryString }}</div>{% endif %}
+          </td>
+          <td>
+            {% if entry.status < 300 %}<span class="badge bg-green-lt">{{ entry.status }}</span>
+            {% elseif entry.status < 400 %}<span class="badge bg-azure-lt">{{ entry.status }}</span>
+            {% elseif entry.status < 500 %}<span class="badge bg-yellow-lt">{{ entry.status }}</span>
+            {% else %}<span class="badge bg-red-lt">{{ entry.status }}</span>{% endif %}
+          </td>
+          <td>{{ entry.durationMs ?? '—' }} ms</td>
+          <td class="fs-7">{{ entry.keyLabel ?? '—' }}</td>
+          <td class="text-end"><a href="/dashboard/logs/{{ entry.id }}" class="btn btn-sm">Inspeção</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">
+          <div class="empty py-5">
+            <div class="empty-icon"><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg></div>
+            <p class="empty-title">Nenhuma request registrada ainda</p>
+            <p class="empty-subtitle text-secondary">faça uma chamada à API (POST /orders etc.) e ela aparece aqui com payload completo</p>
+          </div>
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer text-secondary fs-6">mantidas as últimas <code>GATEWAY_TRAFFIC_LOG_LIMIT</code> entradas · <code>GATEWAY_TRAFFIC_LOG_ENABLED=false</code> desliga o registro</div>
+</div>
+{% endblock %}

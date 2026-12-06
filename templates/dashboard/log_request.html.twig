@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import when %}
+{% block page_title %}Request #{{ entry.id }}{% endblock %}
+{% block title %}Log #{{ entry.id }}{% endblock %}
+{% block body %}
+<div class="mb-2">
+  <a href="/dashboard/logs">← todos os logs</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <span class="badge bg-azure-lt">{{ entry.method }}</span>
+    <code>{{ entry.path }}{% if entry.queryString %}?{{ entry.queryString }}{% endif %}</code>
+    {% if entry.status < 300 %}<span class="badge bg-green-lt">HTTP {{ entry.status }}</span>
+    {% elseif entry.status < 400 %}<span class="badge bg-azure-lt">HTTP {{ entry.status }}</span>
+    {% elseif entry.status < 500 %}<span class="badge bg-yellow-lt">HTTP {{ entry.status }}</span>
+    {% else %}<span class="badge bg-red-lt">HTTP {{ entry.status }}</span>{% endif %}
+    <span class="text-secondary">{{ entry.durationMs ?? '—' }} ms</span>
+    <span class="text-secondary">chave: <code>{{ entry.keyLabel ?? '—' }}</code></span>
+    <span class="text-secondary ms-auto">{{ when(entry.createdAt) }}</span>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header"><strong>Recebido</strong> <span class="text-secondary fs-6">(payload enviado pelo projeto)</span></div>
+      <div class="card-body">
+        {% if entry.headers %}
+          <div class="fs-7 text-secondary mb-2 mono">{{ entry.headers|json_encode }}</div>
+        {% endif %}
+        {% if entry.requestBody %}
+          <pre class="raw-body">{{ request_pretty }}</pre>
+        {% else %}<span class="text-secondary">sem body</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header"><strong>Retornado</strong> <span class="text-secondary fs-6">(resposta do gateway)</span></div>
+      <div class="card-body">
+        {% if entry.responseBody %}
+          <pre class="raw-body">{{ response_pretty }}</pre>
+        {% else %}<span class="text-secondary">sem body</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
