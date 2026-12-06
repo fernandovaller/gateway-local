@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gateway-local — demo de tokenização (pagarme.js)</title>
+<style>
+:root { --line:#e3e6ea; --ink:#1c2430; --muted:#66707e; --accent:#1a4ff5; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:#f6f7f9; padding:2rem; }
+main { max-width: 560px; margin: 0 auto; }
+h1 { font-size: 1.2rem; margin: 0 0 .2rem; }
+p.lead { color: var(--muted); margin-top: 0; }
+a { color: var(--accent); }
+form { background:#fff; border:1px solid var(--line); border-radius:12px; padding:1.2rem; display:grid; gap:.7rem; }
+label { font-size:.78rem; color:var(--muted); display:block; margin-bottom:.15rem; }
+input { width:100%; font:inherit; padding:.45rem .6rem; border:1px solid var(--line); border-radius:8px; }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+button { font:inherit; padding:.55rem .9rem; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; width:100%; }
+button.secondary { background:#fff; color:var(--ink); border-color:var(--line); }
+button:disabled { opacity:.6; cursor:not-allowed; }
+pre { background:#10141b; color:#d8e2f0; border-radius:10px; padding:.9rem; font-size:.78rem; white-space:pre-wrap; word-break:break-all; }
+.result { margin-top: 1rem; }
+code { background:#eceff3; border-radius:6px; padding:.05rem .3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Demo de tokenização — gateway-local</h1>
+  <p class="lead">
+    Fluxo idêntico ao <strong>pagarme.js / TokenizeCard.js</strong>: o browser chama
+    <code>POST /core/v5/tokens?appId=pk_…</code> e o backend usa <code>card_token</code> no pedido.
+    Destravado offline via shim local — sem tocar em js.pagar.me.
+  </p>
+
+  <form id="form">
+    <div>
+      <label>Chave pública (appId)</label>
+      <input name="pk" value="pk_local_demo" required>
+    </div>
+    <div>
+      <label>Número do cartão de teste</label>
+      <input name="number" value="4000000000000002" required>
+    </div>
+    <div class="row">
+      <div>
+        <label>Portador</label>
+        <input name="holder_name" value="MARIA SILVA" required>
+      </div>
+      <div>
+        <label>CVV</label>
+        <input name="cvv" value="123">
+      </div>
+      <div>
+        <label>Mês (exp)</label>
+        <input name="exp_month" value="12" required>
+      </div>
+      <div>
+        <label>Ano (exp)</label>
+        <input name="exp_year" value="2030" required>
+      </div>
+    </div>
+    <button type="submit" id="btn-token">1. Tokenizar cartão</button>
+    <div>
+      <label>Secret key local (para o passo 2, fica só nesta página)</label>
+      <input name="sk" value="sk_local_minha-chave-nova">
+    </div>
+    <button type="button" class="secondary" id="btn-order" disabled>2. Criar pedido com card_token</button>
+  </form>
+
+  <div class="result"><pre id="out">// resultado aqui</pre></div>
+</main>
+
+<script src="/assets/js/pagar-me-local.js"></script>
+<script>
+(function(){
+  var out = document.getElementById('out');
+  var form = document.getElementById('form');
+  var btnToken = document.getElementById('btn-token');
+  var btnOrder = document.getElementById('btn-order');
+  var lastToken = null;
+
+  function log(title, obj) {
+    var stamp = new Date().toISOString().slice(11, 19);
+    out.textContent = '[' + stamp + '] ' + title + '\n\n' + JSON.stringify(obj, null, 2);
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = new FormData(form);
+    var pk = d.get('pk').trim();
+    var pagarme = new PagarmeJs(pk, { url: window.location.origin });
+    btnToken.disabled = true;
+    pagarme.cards.create({
+      number: d.get('number').replace(/\D/g, ''),
+      holder_name: d.get('holder_name'),
+      exp_month: parseInt(d.get('exp_month'), 10),
+      exp_year: parseInt(d.get('exp_year'), 10),
+      cvv: d.get('cvv') || undefined
+    }).then(function (token) {
+      lastToken = token;
+      btnOrder.disabled = false;
+      log('token criado (use token.id como card_token no POST /orders)', token);
+    }).catch(function (err) {
+      log('erro na tokenização (HTTP ' + (err.status || '?') + ')', err.message);
+    }).finally(function () {
+      btnToken.disabled = false;
+    });
+  });
+
+  btnOrder.addEventListener('click', function () {
+    var d = new FormData(form);
+    var sk = d.get('sk').trim().replace(/^Basic /, '');
+    if (!sk) { log('informe a secret key local para criar o pedido', {}); return; }
+    var order = {
+      items: [{ code: 'demo', description: 'Pedido da demo de tokenização', amount: 9900, quantity: 1 }],
+      customer: { name: 'MARIA SILVA', email: 'maria@example.com' },
+      payments: [{
+        payment_method: 'credit_card',
+        credit_card: { card_token: lastToken.id, billing_address: {
+          country: 'BR', state: 'SP', city: 'São Paulo', zip_code: '01310923', line_1: 'Av. Paulista, 1000'
+        }}
+      }]
+    };
+    btnOrder.disabled = true;
+    fetch('/core/v5/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Basic ' + btoa(sk + ':') },
+      body: JSON.stringify(order)
+    }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (r) {
+        log(r.ok ? 'pedido criado com card_token!' : 'erro ao criar pedido', r.body);
+      })
+      .catch(function (e) { log('erro de rede', String(e)); })
+      .finally(function () { btnOrder.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
