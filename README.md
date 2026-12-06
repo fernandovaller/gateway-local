@@ -154,6 +154,40 @@ $header = $_SERVER['HTTP_PAGAR_ME_SIGNATURE'] ?? '';
 $valid  = Signature::verify($header, file_get_contents('php://input'), $secret);
 ```
 
+## Tokenização (pagarme.js / TokenizeCard.js)
+
+O fluxo client-side do gateway real funciona no simulador. `POST /core/v5/tokens?appId=pk_…`
+recebe apenas a **chave pública** (sem Basic) e devolve `token_…` com snapshot do cartão;
+o backend usa `credit_card.card_token` no pedido:
+
+```bash
+# 1. browser/JS tokeniza (ou use a demo: http://127.0.0.1:8087/tokenize-demo.html)
+curl -X 'POST http://127.0.0.1:8087/core/v5/tokens?appId=pk_local_demo' \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"card","card":{"number":"4000000000000002","holder_name":"MARIA SILVA","exp_month":12,"exp_year":2030,"cvv":"123"}}'
+
+# 2. backend usa o token no pedido — mesmas regras de teste por sufixo
+curl -u 'sk_local_…:' -X POST http://127.0.0.1:8087/core/v5/orders -H 'Content-Type: application/json' \
+  -d '{"items":[…],"payments":[{"payment_method":"credit_card","credit_card":{"card_token":"token_…"}}]}'
+```
+
+Para páginas HTML testando como com a lib oficial, use o shim local
+(`pagarme.cards.create(…)` com a mesma assinatura da lib, apontando o
+gateway via options):
+
+```html
+<script src="http://127.0.0.1:8087/assets/js/pagar-me-local.js"></script>
+<script>
+  var pagarme = new PagarmeJs('pk_local_demo', { url: 'http://127.0.0.1:8087' });
+  pagarme.cards.create({ number: '4000000000000002', holder_name: 'MARIA SILVA',
+                         exp_month: 12, exp_year: 2030, cvv: '123' })
+    .then(function (token) { /* token.id → card_token no seu backend */ });
+</script>
+```
+
+O `appId` aceita qualquer `pk_…` (validação de formato apenas). Não há página
+de cadastro de chaves públicas — informe a que quiser no client.
+
 ## Cancelamento e estorno (semântica real v5)
 
 Igual ao gateway oficial: `DELETE /core/v5/charges/{id}` com `reason`
@@ -189,6 +223,7 @@ Todas as cobranças canceladas/estornadas → order `canceled`.
 | `POST`/`GET` | `/core/v5/customers/{id}/cards` · `GET /cards/{id}` |
 | `GET` | `/core/v5/charges` · `GET /charges/{id}` |
 | `DELETE` | `/core/v5/charges/{id}` |
+| `POST` | `/core/v5/tokens?appId=pk_…` — tokenização client-side |
 | `POST`/`GET` | `/core/v5/webhooks` · `GET`/`DELETE /webhooks/{id}` |
 | `GET` | `/core/v5/pix/qr-codes/{tran}.png` · `/core/v5/boleto/charges/{ch}` |
 | `POST` | `/core/inbox/*` |
@@ -212,6 +247,9 @@ GATEWAY_DEFAULT_KEY=           # vazio = self-seed com qualquer sk_…
 - Estorno parcial (`amount`), assinaturas/planos, split e 3DS não simulados.
 - O `paid_amount` do order permanece íntegro após estorno (o acumulador é o
   `canceled_amount` da charge).
+- **Tokens**: guardamos o PAN completo no `token_…` (local dev, para os cartões
+  de teste funcionarem por sufixo), o consumo não valida os 60s de validade e
+  `billing_address` é opcional (o real exige com token).
 
 ## Desenvolvimento
 

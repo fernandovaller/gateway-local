@@ -118,6 +118,11 @@ multi-locale, alta escalabilidade.
 - Doc pública do Pagar.me não expõe o algoritmo de assinatura de webhook;
   adotado esquema Stripe-like (`t=<ts>,hmac=<hex>` HMAC-SHA256 sobre
   `t.payload`), classe `App\Webhooks\Signature` copiável para os projetos.
+- Tokenização client-side (pagarme.js): `POST /core/v5/tokens?appId=pk_…` sem
+  Basic (auth só pela pk no query param). Desvios locais: PAN completo é
+  armazenado no token (permite regras de teste por sufixo), validade de 60s
+  não é imposta no consumo, `billing_address` opcional. Shim local
+  `public/assets/js/pagar-me-local.js` replica a API de `PagarmeJs#cards.create`.
 
 ## 5. Configuração (`.env`)
 
