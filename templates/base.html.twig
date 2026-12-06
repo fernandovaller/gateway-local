@@ -35,7 +35,7 @@
 </head>
 <body class="layout-fluid">
 <script>
-(function(){var t=document.documentElement,k='gl-theme',apply=function(m){m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')};apply(localStorage.getItem(k)||'light')})();
+(function(){var t=document.documentElement,k='gl-theme',apply=function(m){m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')};apply(new URLSearchParams(location.search).get('theme')||localStorage.getItem(k)||'light')})();
 </script>
 {% set nav = {
   orders:    {label: 'Pedidos',   icon: 'receipt', routes: ['dash_orders','dash_order_show'], href: '/dashboard/orders'},

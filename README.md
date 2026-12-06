@@ -15,6 +15,14 @@ recebe — tudo offline.
 > ⚠️ Ferramenta de desenvolvimento. Não use em produção: não há segurança
 > real, os pagamento são fictícios e os cartões não existem.
 
+<p align="center">
+  <img src="docs/screenshots/orders.png" alt="Dashboard gateway-local — lista de pedidos" width="100%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/order-detail.png" alt="Detalhe do pedido com QR Pix e ações de simulação" width="49%">
+  <img src="docs/screenshots/orders-dark.png" alt="Dashboard em tema escuro" width="49%">
+</p>
+
 ## Por que não apenas o sandbox oficial?
 
 | | Sandbox Pagar.me | gateway-local |
