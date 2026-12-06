@@ -90,6 +90,33 @@ realistas e saem do estado apenas por **worker/auto-pay** ou
 segundos em `paid` e dispara `charge.paid` + `order.paid`. Com `0` (default)
 só settle manual no worker/dashboard.
 
+## Cancelamento e estorno (semântica real v5)
+
+Como no gateway oficial, é `DELETE /core/v5/charges/{id}` com `reason`
+opcional (parcial não simulado):
+
+| Estado da cobrança | Resultado |
+|---|---|
+| `pending` | cancela (void): charge `canceled`, tx `canceled`, order → `canceled` + `charge.canceled`/`order.canceled` |
+| `paid` (cartão) | estorno imediato: charge `canceled`, **nova** tx `refunded` (`operation_type: cancel`) + `charge.refunded` |
+| `paid` (pix/boleto) | estorno em duas fases: charge `processing`, tx `pending_refund` + `charge.processing`; conclua pelo botão do dashboard ou `gateway:charge:settle ch_x --outcome=refund-complete` |
+
+Quando todas as cobranças estiverem canceladas/estornadas, o order vai para
+`canceled` (emite `order.canceled`).
+
+## Dashboard local
+
+`http://127.0.0.1:8087/` — sem login (ferramenta de dev):
+
+- **Pedidos**: filtro por status; detalhe com QR do Pix, linha digitável e
+  botões pagar/falhar/cancelar/estornar por cobrança;
+- **Clientes/Cartões** do vault;
+- **Webhooks**: CRUD de endpoints, log de entregas com reenviar;
+- **Inbox**: `POST /core/inbox/<nome>` captura e valida assinaturas —
+  alternativa sem subir nada extra (`bin/dev/webhook-receiver.php` continua
+  disponível para um servidor isolado);
+- **Chaves**: criação de `sk_local_…` por projeto que estiver testando.
+
 ## Exemplo
 
 ```bash
@@ -124,8 +151,12 @@ Resposta: order `paid` com `charges[].last_transaction` (`captured`,
 | `POST`/`GET` | `/core/v5/customers` · `GET`/`PUT`/`DELETE /customers/{id}` |
 | `POST`/`GET` | `/core/v5/customers/{id}/cards` · `GET /cards/{id}` |
 | `POST`/`GET` | `/core/v5/webhooks` · `GET`/`DELETE /webhooks/{id}` |
+| `GET` | `/core/v5/charges` · `GET /charges/{id}` |
+| `DELETE` | `/core/v5/charges/{id}` — cancela pendente ou estorna pago |
 | `GET` | `/core/v5/pix/qr-codes/{tran}.png` (sem auth) |
 | `GET` | `/core/v5/boleto/charges/{ch}` (sem auth) |
+| `POST` | `/core/inbox/*` — inbox de debug (sem auth) |
+| `*` | `/dashboard/*` — painel (orders, customers, keys, webhooks, inbox) |
 
 Listas paginam como no real: `?page=&size=` → `{data, paging:{count,limit,offset}}`.
 Eventos emitidos: `order.created`, `order.paid`, `order.payment_failed`,
@@ -136,4 +167,9 @@ Eventos emitidos: `order.created`, `order.paid`, `order.payment_failed`,
 
 - [x] **M1** — pedidos/clientes/vault + simulador de cartão
 - [x] **M2** — Pix + boleto (pending, QR, digitável) + webhooks assinados com retry
-- [ ] **M3** — dashboard, cancelar/estornar, inbox embutido, revisão de paths vs doc
+- [x] **M3** — dashboard, cancelar/estornar (DELETE /charges), inbox embutido, paths conferidos com a doc oficial
+
+Observações de fidelidade: estorno parcial (`amount`) ainda não simulado;
+order `paid` original permanece com `paid_amount` íntegro ao estornar (o
+`canceled_amount` da charge é o acumulador); `Pagar.me-Signature` segue o
+esquema Stripe-like — a doc pública do Pagar.me não publica o algoritmo.

@@ -107,6 +107,18 @@ Tudo JSON1/Doctrine `json` para `metadata`, payloads e snapshots de resposta.
 (`recipient_id`), antifraude real, wallets, vouchers/debit, Google Pay,
 multi-locale, alta escalabilidade.
 
+## 6. Notas de fidelidade descobertas contra a doc oficial
+
+- Cancelamento/estorno real: `DELETE /core/v5/charges/{id}` (não `POST /cancel`)
+  — cartão pago: charge `canceled` + nova transaction `refunded`
+  (`operation_type: cancel`); pix/boleto: charge `processing` + tx
+  `pending_refund`, concluído depois (estorno assíncrono real).
+- Vocabulário v5: `refunded` = estornada, `voided` = cancelada.
+- `Request::get()` removido no Symfony 7+ — dashboard usa `app.current_route`.
+- Doc pública do Pagar.me não expõe o algoritmo de assinatura de webhook;
+  adotado esquema Stripe-like (`t=<ts>,hmac=<hex>` HMAC-SHA256 sobre
+  `t.payload`), classe `App\Webhooks\Signature` copiável para os projetos.
+
 ## 5. Configuração (`.env`)
 
 ```ini
