@@ -41,6 +41,21 @@ class DeliverySender
             return false;
         }
 
+        // Chaos simulation: exercise retry paths without a broken receiver.
+        $mode = $endpoint->getChaosMode();
+        if ($mode === 'fail') {
+            return $this->finalize($delivery, 500, 'simulated endpoint failure (chaos: fail)', wasDelivered: false, alreadyCounted: false);
+        }
+        if ($mode === 'timeout') {
+            $seconds = max(1, $endpoint->getChaosSeconds());
+            sleep(min($seconds, 30));
+
+            return $this->finalize($delivery, 0, \sprintf('simulated timeout (chaos: no response after %ds)', $seconds), wasDelivered: false, alreadyCounted: false);
+        }
+        if ($mode === 'slow') {
+            sleep(min(max(1, $endpoint->getChaosSeconds()), 30)); // real delivery after the delay
+        }
+
         $body = json_encode($delivery->getPayload(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $headers = [
             'Content-Type' => 'application/json',
@@ -64,11 +79,22 @@ class DeliverySender
         }
 
         $delivered = $status >= 200 && $status < Response::HTTP_MULTIPLE_CHOICES;
-        $delivery->incrementAttempts();
+
+        return $this->finalize($delivery, $status, $responseBody, wasDelivered: $delivered, alreadyCounted: false);
+    }
+
+    /**
+     * Records the attempt outcome and the retry schedule.
+     */
+    private function finalize(WebhookDelivery $delivery, int $status, ?string $responseBody, bool $wasDelivered, bool $alreadyCounted = true): bool
+    {
+        if (!$alreadyCounted) {
+            $delivery->incrementAttempts();
+        }
         $delivery->setLastResponseStatus($status);
         $delivery->setLastResponseBody($responseBody);
 
-        if ($delivered) {
+        if ($wasDelivered) {
             $delivery->setStatus(WebhookDelivery::STATUS_DELIVERED);
             $delivery->setDeliveredAt(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         } else {
@@ -86,14 +112,14 @@ class DeliverySender
         }
 
         $this->em->flush();
-        $this->logger?->info('Webhook delivered', [
+        $this->logger?->info('Webhook delivery processed', [
             'id' => $delivery->getId(),
             'event' => $delivery->getEvent(),
-            'url' => $endpoint->getUrl(),
+            'url' => $delivery->getEndpoint()?->getUrl(),
             'response_status' => $status,
-            'delivered' => $delivered,
+            'delivered' => $wasDelivered,
         ]);
 
-        return $delivered;
+        return $wasDelivered;
     }
 }

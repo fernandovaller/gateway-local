@@ -560,6 +560,32 @@ class ApiSuiteTest extends WebTestCase
         self::assertSame(200, $status);
     }
 
+    public function testWebhookChaosModes(): void
+    {
+        // fail: synthetic 500 recorded, delivery stays pending (backoff)
+        [$status, $hook] = $this->api('POST', '/core/v5/webhooks', null, self::KEY, [
+            'url' => 'http://127.0.0.1:9/dead-anyway',
+            'chaos_mode' => 'fail',
+        ]);
+        self::assertSame(200, $status, json_encode($hook ?? null));
+        $this->createOrder(2400, self::APPROVED_CARD);
+        $deliveries = array_values(array_filter(
+            $this->deliveries()->findBy(['event' => 'charge.paid'], ['id' => 'DESC']),
+            static fn (WebhookDelivery $d) => $d->getEndpoint()?->getId() === $hook['id'],
+        ));
+        self::assertNotFalse($deliveries[0] ?? false);
+        $sender = self::getContainer()->get(DeliverySender::class);
+        self::assertFalse($sender->send($deliveries[0]));
+        self::assertSame(1, $deliveries[0]->getAttempts());
+        self::assertSame(500, $deliveries[0]->getLastResponseStatus());
+        self::assertStringContainsString('chaos: fail', (string) $deliveries[0]->getLastResponseBody());
+        self::assertNotNull($deliveries[0]->getNextAttemptAt());
+
+        // invalid chaos mode rejected
+        [$status, $b] = $this->api('POST', '/core/v5/webhooks', null, self::KEY, ['url' => 'http://127.0.0.1:9/x', 'chaos_mode' => 'chaos']);
+        self::assertSame(400, $status, json_encode($b ?? null));
+    }
+
     // ---- helpers ----
 
     /**

@@ -63,6 +63,19 @@ class WebhookEndpointController
             }
             $endpoint->setEnabled($body['enabled']);
         }
+        // chaos simulation (simulator-only feature)
+        if (isset($body['chaos_mode'])) {
+            if (!is_string($body['chaos_mode']) || !in_array($body['chaos_mode'], ['none', 'fail', 'timeout', 'slow'], true)) {
+                throw new GatewayException('chaos_mode must be one of: none, fail, timeout, slow', 400);
+            }
+            $endpoint->setChaosMode($body['chaos_mode']);
+        }
+        if (isset($body['chaos_seconds'])) {
+            if (!is_int($body['chaos_seconds']) || $body['chaos_seconds'] < 0 || $body['chaos_seconds'] > 60) {
+                throw new GatewayException('chaos_seconds must be an integer between 0 and 60', 400);
+            }
+            $endpoint->setChaosSeconds($body['chaos_seconds']);
+        }
 
         if (($apiKey = $request->attributes->get('api_key')) instanceof ApiKey) {
             $endpoint->setApiKey($apiKey);
@@ -117,6 +130,10 @@ class WebhookEndpointController
             'url' => $endpoint->getUrl(),
             'events' => $endpoint->getEvents() !== [] ? $endpoint->getEvents() : WebhookEvents::ALL,
             'enabled' => $endpoint->isEnabled(),
+            'chaos' => [
+                'mode' => $endpoint->getChaosMode(),
+                'seconds' => $endpoint->getChaosSeconds(),
+            ],
             'created_at' => PayloadBuilder::datetime($endpoint->getCreatedAt()),
         ];
     }

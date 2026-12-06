@@ -32,6 +32,17 @@ class WebhookEndpoint
     #[ORM\Column]
     private bool $enabled = true;
 
+    /**
+     * Chaos simulation for this endpoint: 'fail' (record a synthetic 500),
+     * 'timeout' (no response after chaos_seconds) or 'slow' (real delivery
+     * after a delay) — exercises retry/backoff paths without a broken target.
+     */
+    #[ORM\Column(name: 'chaos_mode', length: 10)]
+    private string $chaosMode = 'none';
+
+    #[ORM\Column(name: 'chaos_seconds')]
+    private int $chaosSeconds = 0;
+
     #[ORM\Column(name: 'created_at')]
     private \DateTimeImmutable $createdAt;
 
@@ -90,6 +101,30 @@ class WebhookEndpoint
     public function setEnabled(bool $enabled): static
     {
         $this->enabled = $enabled;
+
+        return $this;
+    }
+
+    public function getChaosMode(): string
+    {
+        return $this->chaosMode;
+    }
+
+    public function setChaosMode(string $chaosMode): static
+    {
+        $this->chaosMode = in_array($chaosMode, ['none', 'fail', 'timeout', 'slow'], true) ? $chaosMode : 'none';
+
+        return $this;
+    }
+
+    public function getChaosSeconds(): int
+    {
+        return $this->chaosSeconds;
+    }
+
+    public function setChaosSeconds(int $chaosSeconds): static
+    {
+        $this->chaosSeconds = max(0, min($chaosSeconds, 60));
 
         return $this;
     }

@@ -16,6 +16,21 @@
           <button type="submit" class="btn btn-primary">{{ i.icon('plus', 15) }} Registrar endpoint</button>
         </div>
       </div>
+      <div class="row g-2 align-items-end mt-1">
+        <div class="col-md-4">
+          <label class="form-label">Caos (simulador) — exercita retry sem quebrar o receptor</label>
+          <select name="chaos_mode" class="form-select form-select-sm">
+            <option value="none">normal</option>
+            <option value="fail">falha (500 simulado)</option>
+            <option value="timeout">timeout (sem resposta)</option>
+            <option value="slow">lento (responde depois)</option>
+          </select>
+        </div>
+        <div class="col-3 col-md-2">
+          <label class="form-label">Segundos</label>
+          <input type="text" name="chaos_seconds" class="form-control form-control-sm" placeholder="0">
+        </div>
+      </div>
       <label class="form-label mt-3">Eventos (vazio = todos)</label>
       <div class="row g-2">
         {% for event in all_events %}
@@ -39,7 +54,9 @@
       {% for endpoint in endpoints %}
         <tr>
           <td><code>{{ endpoint.id }}</code><div class="fs-6">{{ endpoint.url }}</div></td>
-          <td class="text-secondary fs-7">{{ endpoint.events|length ? endpoint.events|join(', ') : 'todos' }}</td>
+          <td class="fs-7">{{ endpoint.events|length ? endpoint.events|join(', ') : 'todos' }}
+            {% if endpoint.chaosMode != 'none' %}<div><span class="badge bg-orange-lt">caos: {{ endpoint.chaosMode }}{% if endpoint.chaosSeconds %} ({{ endpoint.chaosSeconds }}s){% endif %}</span></div>{% endif %}
+          </td>
           <td>{% if endpoint.enabled %}<span class="badge bg-green-lt">ativo</span>{% else %}<span class="badge bg-secondary-lt">pausado</span>{% endif %}</td>
           <td>{{ when(endpoint.createdAt) }}</td>
           <td class="text-end">

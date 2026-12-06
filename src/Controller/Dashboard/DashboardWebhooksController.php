@@ -66,6 +66,8 @@ class DashboardWebhooksController
         $endpoint = new WebhookEndpoint(IdGenerator::id('hook'));
         $endpoint->setUrl($url);
         $endpoint->setEvents($events);
+        $endpoint->setChaosMode($request->request->get('chaos_mode', 'none'));
+        $endpoint->setChaosSeconds((int) $request->request->get('chaos_seconds', 0));
         if (($request->attributes->get('api_key')) instanceof ApiKey) {
             $endpoint->setApiKey($request->attributes->get('api_key'));
         }
