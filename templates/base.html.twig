@@ -5,10 +5,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ block('page_title')|default('gateway-local') }}{% endblock %} — gateway-local</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/tabler/tabler.min.css">
 <style>
+  .brand-mark {
+    width: 2.4rem; height: 2.4rem; border-radius: .7rem; flex-shrink: 0;
+    background: linear-gradient(135deg, #066fd1 0%, #42a5f5 100%);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; box-shadow: 0 1px 4px rgba(6, 111, 209, .35);
+  }
+  html[data-bs-theme="dark"] .brand-mark { box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .brand-name { font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .brand-sub { font-size: .72rem; color: var(--tblr-secondary); }
+
+  /* theme toggle icon control (no reliance on bs d-dark-* utilities) */
+  .theme-sun { display: none; }
+  html[data-bs-theme="dark"] .theme-sun { display: inline-block; }
+  html[data-bs-theme="dark"] .theme-moon { display: none; }
+
   .qr-preview { border: 4px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); border-radius: 8px; }
+  html[data-bs-theme="dark"] .qr-preview { border-color: var(--tblr-bg-surface); }
   pre.raw-body { font-size: .78rem; white-space: pre-wrap; word-break: break-all; background: var(--tblr-code-bg, #f8f9fb); border-radius: 8px; padding: .65rem; margin: 0; }
+
+  .copy-btn { --tblr-btn-font-size: .8rem; }
+  .copy-btn .icon-copy-done { display: none; }
+  .copy-btn.copied .icon-copy-btn, .copy-btn.copied .icon-copy-label { display: none; }
+  .copy-btn.copied .icon-copy-done { display: inline-block; }
 </style>
 </head>
 <body class="layout-fluid">
@@ -26,9 +48,12 @@
 <div class="page">
   <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
     <div class="container-xl">
-      <h1 class="navbar-brand mb-0">
-        <span>gateway-local</span>
-        <small class="d-block text-secondary fs-6 fw-normal">Pagar.me v5 simulator</small>
+      <h1 class="navbar-brand mb-0 d-flex align-items-center gap-2">
+        <span class="brand-mark">{{ i.icon('credit-card', 22) }}</span>
+        <span>
+          <span class="brand-name d-block">gateway-local <span class="badge bg-blue-lt" style="font-size:.6rem; vertical-align:middle">v5</span></span>
+          <span class="brand-sub d-block">simulador Pagar.me Core</span>
+        </span>
       </h1>
       <button class="navbar-toggler border-0 d-lg-none ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-expanded="false"><span class="navbar-toggler-icon"></span></button>
       <div class="collapse navbar-collapse" id="sidebar-menu">
@@ -44,7 +69,9 @@
         </ul>
         <div class="mt-auto pb-3 px-3">
           <div class="text-secondary fs-6">
-            <div class="mb-1">ambiente de desenvolvimento</div>
+            <div class="mb-1 d-flex align-items-center gap-1" id="ping-status">
+              <span class="status status-secondary"><span class="status-dot"></span>verificando…</span>
+            </div>
             <a href="/core/v5/ping" target="_blank" class="link-secondary d-block">GET /core/v5/ping {{ i.icon('external-link', 13) }}</a>
             <a href="https://github.com/fernandovaller/gateway-local" target="_blank" class="link-secondary d-block">repositório {{ i.icon('external-link', 13) }}</a>
           </div>
@@ -63,8 +90,8 @@
           </div>
           {% block page_actions %}{% endblock %}
           <div class="col-auto">
-            <button id="theme-toggle" class="btn btn-icon btn-outline-secondary" title="Alternar tema claro/escuro" aria-label="Alternar tema">
-              <span class="d-none d-dark-inline">{{ i.icon('sun') }}</span><span class="d-dark-none">{{ i.icon('moon') }}</span>
+            <button id="theme-toggle" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+              <span class="theme-sun">{{ i.icon('sun', 15) }}</span><span class="theme-moon">{{ i.icon('moon', 15) }}</span>
             </button>
           </div>
         </div>
@@ -87,7 +114,7 @@
 
     <footer class="footer footer-transparent d-print-none">
       <div class="container-xl text-center text-secondary">
-        gateway-local — clone simulado do Pagar.me Core v5 · UI por <a href="https://tabler.io" target="_blank" rel="noopener">Tabler</a> (MIT) · sem autenticação, bind local apenas
+        gateway-local — clone simulado do Pagar.me Core v5 · UI por <a href="https://tabler.io" target="_blank" rel="noopener">Tabler</a> (MIT) · ícones Tabler Icons · sem autenticação, bind local apenas
       </div>
     </footer>
   </div>
@@ -95,7 +122,28 @@
 
 <script src="/assets/tabler/tabler.min.js"></script>
 <script>
-(function(){var b=document.getElementById('theme-toggle');if(!b)return;var t=document.documentElement;k='gl-theme';b.addEventListener('click',function(){var m=t.getAttribute('data-bs-theme')==='dark'?'light':'dark';localStorage.setItem(k,m);m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')})})();
+(function(){
+  var t=document.documentElement,k='gl-theme';
+  var b=document.getElementById('theme-toggle');
+  if(b){b.addEventListener('click',function(){var m=t.getAttribute('data-bs-theme')==='dark'?'light':'dark';localStorage.setItem(k,m);m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')})}
+  // ping status pill
+  fetch('/core/v5/ping').then(function(r){return r.ok?'ok':'down'}).catch(function(){return 'down'}).then(function(state){
+    var el=document.getElementById('ping-status');if(!el)return;
+    el.innerHTML=state==='ok'
+      ? '<span class="status status-green"><span class="status-dot status-dot-animated"></span>API online</span>'
+      : '<span class="status status-red"><span class="status-dot"></span>API offline</span>';
+  });
+  // copy buttons
+  document.addEventListener('click',function(e){
+    var btn=e.target.closest('.copy-btn');if(!btn)return;
+    var val=btn.getAttribute('data-copy');if(!val)return;
+    var done=function(){
+      btn.classList.add('copied');setTimeout(function(){btn.classList.remove('copied')},1400);
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(val).then(done,done)}
+    else{var ta=document.createElement('textarea');ta.value=val;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(x){}document.body.removeChild(ta);done()}
+  });
+})();
 </script>
 </body>
 </html>

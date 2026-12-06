@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
 {% from 'dashboard/_macros.html.twig' import when %}
 {% block page_title %}Webhooks{% endblock %}
 {% block title %}Webhooks{% endblock %}
@@ -12,7 +13,7 @@
           <input type="url" name="url" class="form-control" placeholder="http://127.0.0.1:9999/inbox/meu-projeto" required>
         </div>
         <div class="col-auto">
-          <button type="submit" class="btn btn-primary">Registrar endpoint</button>
+          <button type="submit" class="btn btn-primary">{{ i.icon('plus', 15) }} Registrar endpoint</button>
         </div>
       </div>
       <label class="form-label mt-3">Eventos (vazio = todos)</label>
@@ -43,7 +44,7 @@
           <td>{{ when(endpoint.createdAt) }}</td>
           <td class="text-end">
             <form class="d-inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/toggle"><button class="btn btn-sm">{{ endpoint.enabled ? 'Pausar' : 'Ativar' }}</button></form>
-            <form class="d-inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/delete"><button class="btn btn-sm btn-outline-danger">Excluir</button></form>
+            <form class="d-inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/delete"><button class="btn btn-sm btn-outline-danger">{{ i.icon('trash', 14) }} Excluir</button></form>
           </td>
         </tr>
       {% else %}
@@ -53,7 +54,7 @@
     </table>
   </div>
   <div class="card-footer">
-    <a href="/dashboard/webhooks/deliveries">Ver log de entregas →</a>
+    <a href="/dashboard/webhooks/deliveries">{{ i.icon('refresh', 15) }} Ver log de entregas</a>
     <span class="text-secondary fs-6 ms-3">entrega via <code>gateway:worker</code></span>
   </div>
 </div>

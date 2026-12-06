@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
 {% from 'dashboard/_macros.html.twig' import when %}
 {% block page_title %}Chaves de API{% endblock %}
 {% block title %}Chaves de API{% endblock %}
@@ -12,7 +13,7 @@
         <input type="text" name="label" class="form-control" placeholder="ex.: finfin dev">
       </div>
       <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Criar chave</button>
+        <button type="submit" class="btn btn-primary">{{ i.icon('plus', 15) }} Criar chave</button>
       </div>
     </form>
   </div>
@@ -26,13 +27,19 @@
       {% for key in keys %}
         <tr>
           <td>{{ key.label }}</td>
-          <td><code>{{ key.key }}</code></td>
+          <td class="d-flex align-items-center gap-1">
+            <code>{{ key.key }}</code>
+            <button class="copy-btn btn btn-sm btn-outline-secondary" data-copy="{{ key.key|e('html_attr') }}" title="Copiar chave">
+              <span class="icon-copy-btn">{{ i.icon('copy', 13) }}</span>
+              <span class="icon-copy-done">{{ i.icon('check', 13) }}</span>
+            </button>
+          </td>
           <td>{% if key.active %}<span class="badge bg-green-lt">ativa</span>{% else %}<span class="badge bg-secondary-lt">inativa</span>{% endif %}</td>
           <td>{{ when(key.lastUsedAt) }}</td>
           <td>{{ when(key.createdAt) }}</td>
           <td class="text-end">
             <form class="d-inline" method="post" action="/dashboard/api-keys/{{ key.id }}/toggle"><button class="btn btn-sm">{{ key.active ? 'Desativar' : 'Ativar' }}</button></form>
-            <form class="d-inline" method="post" action="/dashboard/api-keys/{{ key.id }}/delete"><button class="btn btn-sm btn-outline-danger">Excluir</button></form>
+            <form class="d-inline" method="post" action="/dashboard/api-keys/{{ key.id }}/delete"><button class="btn btn-sm btn-outline-danger">{{ i.icon('trash', 14) }} Excluir</button></form>
           </td>
         </tr>
       {% endfor %}

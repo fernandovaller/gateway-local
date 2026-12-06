@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
 {% from 'dashboard/_macros.html.twig' import status_badge, when %}
 {% block page_title %}Log de entregas{% endblock %}
 {% block title %}Entregas de webhook{% endblock %}
@@ -21,7 +22,7 @@
           <td>{{ when(d.nextAttemptAt) }}</td>
           <td class="text-end">
             {% if d.status != 'delivered' %}
-            <form class="d-inline" method="post" action="/dashboard/webhooks/deliveries/{{ d.id }}/resend"><button class="btn btn-sm">Reenviar</button></form>
+            <form class="d-inline" method="post" action="/dashboard/webhooks/deliveries/{{ d.id }}/resend"><button class="btn btn-sm">{{ i.icon('refresh', 14) }} Reenviar</button></form>
             {% endif %}
           </td>
         </tr>

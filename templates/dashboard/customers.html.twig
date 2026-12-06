@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
 {% from 'dashboard/_macros.html.twig' import status_badge, when %}
 {% block page_title %}Clientes{% endblock %}
 {% block title %}Clientes{% endblock %}
@@ -15,10 +16,16 @@
           <td>{{ customer.email ?? '—' }}</td>
           <td>{{ customer.cards|length }}</td>
           <td>{{ when(customer.createdAt) }}</td>
-          <td class="text-end"><a href="/dashboard/customers/{{ customer.id }}" class="btn btn-sm">Abrir</a></td>
+          <td class="text-end"><a href="/dashboard/customers/{{ customer.id }}" class="btn btn-sm">{{ i.icon('eye', 15) }} Abrir</a></td>
         </tr>
       {% else %}
-        <tr><td colspan="6" class="text-secondary">Nenhum cliente ainda.</td></tr>
+        <tr><td colspan="6">
+          <div class="empty py-5">
+            <div class="empty-icon">{{ i.icon('users', 40) }}</div>
+            <p class="empty-title">Nenhum cliente ainda</p>
+            <p class="empty-subtitle text-secondary">Clientes são criados automaticamente ao gerar pedidos via API.</p>
+          </div>
+        </td></tr>
       {% endfor %}
       </tbody>
     </table>

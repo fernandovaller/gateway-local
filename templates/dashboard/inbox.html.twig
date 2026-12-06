@@ -1,11 +1,12 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
 {% from 'dashboard/_macros.html.twig' import when %}
 {% block page_title %}Inbox{% endblock %}
 {% block title %}Inbox de debug{% endblock %}
 {% block body %}
 <div class="mb-3 d-flex align-items-center gap-2">
   <span class="text-secondary">Capture payloads em</span> <code>POST /core/inbox/&lt;qualquer-nome&gt;</code>
-  <form class="ms-auto" method="post" action="/dashboard/inbox/clear"><button class="btn btn-sm btn-outline-danger">limpar tudo</button></form>
+  <form class="ms-auto" method="post" action="/dashboard/inbox/clear"><button class="btn btn-sm btn-outline-danger">{{ i.icon('trash', 14) }} limpar tudo</button></form>
 </div>
 
 {% for entry in entries %}
@@ -23,7 +24,13 @@
         <span class="badge bg-red-lt">assinatura inválida</span>
       {% endif %}
       {% if entry.type %}
-        <span class="ms-auto"><code>{{ entry.type }}</code>{% if entry['entity_id'] %} · <span class="text-secondary">{{ entry['entity_id'] }}</span>{% endif %}</span>
+        <span class="ms-auto d-flex align-items-center gap-2">
+          <code>{{ entry.type }}</code>{% if entry['entity_id'] %} · <span class="text-secondary">{{ entry['entity_id'] }}</span>{% endif %}
+          <button class="copy-btn btn btn-sm btn-outline-secondary" data-copy="{{ m.body|e('html_attr') }}" title="Copiar payload">
+            <span class="icon-copy-btn">{{ i.icon('copy', 13) }}</span>
+            <span class="icon-copy-done">{{ i.icon('check', 13) }}</span>
+          </button>
+        </span>
       {% endif %}
     </div>
     <pre class="raw-body">{{ m.body }}</pre>

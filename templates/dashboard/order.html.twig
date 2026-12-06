@@ -57,11 +57,17 @@
       {% if charge.lastTransaction %}
         <div class="mb-1"><span class="text-secondary">Última transação:</span> <code>{{ charge.lastTransaction.id[:13] }}</code> {{ status_badge(charge.lastTransaction.status) }}</div>
         {% if charge.lastTransaction.qrCode %}
-          <div class="d-flex gap-2 align-items-center py-2">
+          <div class="d-flex gap-2 align-items-start py-2">
             <img src="{{ charge.lastTransaction.qrCodeUrl }}" alt="QR Pix" width="110" class="qr-preview">
             <div class="fs-7">
               <div><strong>Autorização Pix</strong></div>
-              <div class="text-secondary">copia-e-cola</div>
+              <div class="text-secondary d-flex align-items-center gap-1">copia-e-cola
+                <button class="copy-btn btn btn-sm btn-outline-secondary" data-copy="{{ charge.lastTransaction.qrCode|e('html_attr') }}" title="Copiar payload">
+                  <span class="icon-copy-btn">{{ i.icon('copy', 13) }}</span>
+                  <span class="icon-copy-label text-secondary">copiar</span>
+                  <span class="icon-copy-done">{{ i.icon('check', 13) }}</span>
+                </button>
+              </div>
               <code class="text-break">{{ charge.lastTransaction.qrCode }}</code>
               {% if charge.lastTransaction.expiresIn %}<div class="text-secondary mt-1">expires_in: {{ charge.lastTransaction.expiresIn }}s</div>{% endif %}
             </div>
@@ -78,7 +84,7 @@
         <form class="mb-1" method="post" action="/dashboard/charges/{{ charge.id }}/pay">
           <button class="btn btn-success w-100 btn-sm">{{ i.icon('check', 15) }} Pagar</button></form>
         <form class="mb-1" method="post" action="/dashboard/charges/{{ charge.id }}/fail">
-          <button class="btn btn-outline-danger w-100 btn-sm">Falhar</button></form>
+          <button class="btn btn-outline-danger w-100 btn-sm">{{ i.icon('x', 15) }} Falhar</button></form>
         <form method="post" action="/dashboard/charges/{{ charge.id }}/cancel">
           <button class="btn btn-outline-secondary w-100 btn-sm">{{ i.icon('ban', 15) }} Cancelar</button></form>
       {% elseif charge.status == 'paid' %}
@@ -86,7 +92,7 @@
           <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button></form>
       {% elseif charge.status == 'processing' and charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
         <form method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund">
-          <button class="btn btn-primary w-100 btn-sm">Concluir estorno</button></form>
+          <button class="btn btn-primary w-100 btn-sm">{{ i.icon('check', 15) }} Concluir estorno</button></form>
       {% else %}
         <span class="text-secondary">estado terminal</span>
       {% endif %}
