@@ -10,10 +10,12 @@
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.8",
+        "endroid/qr-code": "^6.1",
         "symfony/console": "8.2.*",
         "symfony/dotenv": "8.2.*",
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.2.*",
+        "symfony/http-client": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/twig-bundle": "8.2.*",
         "symfony/yaml": "8.2.*"
