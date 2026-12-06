@@ -13,3 +13,8 @@
 ###> app: local secrets per install ###
 .env.dev
 ###< app ###
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###

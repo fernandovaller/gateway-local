@@ -7,6 +7,7 @@ namespace App\Api;
 use App\Entity\ApiKey;
 use App\Entity\ApiRequestLog;
 use App\Repository\ApiRequestLogRepository;
+use App\Security\ApiKeyAuthenticator;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;

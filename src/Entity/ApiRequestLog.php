@@ -16,7 +16,8 @@ use Doctrine\ORM\Mapping as ORM;
  * the authenticated key label (sk_ values stay out of the log).
  */
 #[ORM\Entity(repositoryClass: ApiRequestLogRepository::class)]
-#[ORM\Table(name: 'api_request_logs', indexes: [new ORM\Index(name: 'idx_request_logs_created', columns: ['created_at'])])]
+#[ORM\Table(name: 'api_request_logs')]
+#[ORM\Index(name: 'idx_request_logs_created', columns: ['created_at'])]
 class ApiRequestLog
 {
     #[ORM\Id]

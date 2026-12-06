@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- https://phpunit.de/getting-started/phpunit-12.html -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheDirectory=".phpunit.cache"
+         colors="true"
+         executionOrder="depends,defects"
+         stopOnFailure="false"
+         failOnRisky="true"
+         failOnWarning="false">
+    <testsuites>
+        <testsuite name="gateway-local">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="test"/>
+        <env name="GATEWAY_WEBHOOK_SECRET" value="local"/>
+        <env name="GATEWAY_TRAFFIC_LOG_ENABLED" value="true"/>
+        <env name="GATEWAY_TRAFFIC_LOG_LIMIT" value="50"/>
+    </php>
+</phpunit>

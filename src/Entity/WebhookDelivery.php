@@ -9,9 +9,8 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: WebhookDeliveryRepository::class)]
-#[ORM\Table(name: 'webhook_deliveries', indexes: [
-    new ORM\Index(name: 'idx_deliveries_due', columns: ['status', 'next_attempt_at']),
-])]
+#[ORM\Table(name: 'webhook_deliveries')]
+#[ORM\Index(name: 'idx_deliveries_due', columns: ['status', 'next_attempt_at'])]
 class WebhookDelivery
 {
     public const STATUS_PENDING = 'pending';

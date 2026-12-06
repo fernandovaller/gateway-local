@@ -17,7 +17,8 @@ use Doctrine\ORM\Mapping as ORM;
  * the 1-minute expiry.
  */
 #[ORM\Entity(repositoryClass: CardTokenRepository::class)]
-#[ORM\Table(name: 'card_tokens', indexes: [new ORM\Index(name: 'idx_card_tokens_expires', columns: ['expires_at'])])]
+#[ORM\Table(name: 'card_tokens')]
+#[ORM\Index(name: 'idx_card_tokens_expires', columns: ['expires_at'])]
 class CardToken
 {
     #[ORM\Id]
