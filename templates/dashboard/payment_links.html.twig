@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
+{% from 'dashboard/_macros.html.twig' import money, when %}
+{% block page_title %}Links de pagamento{% endblock %}
+{% block title %}Links de pagamento{% endblock %}
+{% block body %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="text-secondary mb-2">Checkout fake hospedado no gateway — crie o link e pague na página gerada, como num checkout real.</div>
+    <form method="post" action="/dashboard/links" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label">Nome / descrição do checkout</label>
+        <input type="text" name="name" class="form-control" placeholder="Mensalidade plataforma">
+      </div>
+      <div class="col-md-3 col-6">
+        <label class="form-label">Valor (centavos)</label>
+        <input type="text" name="amount" class="form-control" placeholder="4990">
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Expira em (min)</label>
+        <input type="text" name="expires_in" class="form-control" placeholder="0 = nunca">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Métodos</label>
+        <div class="d-flex gap-3 flex-wrap">
+          {% for m, label in {'credit_card': 'Cartão', 'pix': 'Pix', 'boleto': 'Boleto'} %}
+            <label class="form-check form-check-inline m-0">
+              <input class="form-check-input" type="checkbox" name="method_{{ m }}" checked> {{ label }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-auto ms-auto">
+        <button class="btn btn-primary">{{ i.icon('plus', 15) }} Criar link</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table text-nowrap">
+      <thead><tr><th>Link</th><th>Status</th><th>Total</th><th>Métodos</th><th>Paid sessions</th><th>Expira</th><th></th></tr></thead>
+      <tbody>
+      {% for link in links %}
+        <tr>
+          <td><code>{{ link.id[:14] }}…</code><div>{{ link.name ?? '—' }}</div></td>
+          <td>{% if link.status == 'active' %}<span class="badge bg-green-lt">ativo</span>{% else %}<span class="badge bg-secondary-lt">{{ link.status }}</span>{% endif %}</td>
+          <td>{{ money(link.totalCost) }}</td>
+          <td class="fs-7">{{ link.acceptedPaymentMethods|join(', ') }}</td>
+          <td>{{ link.totalPaidSessions }}{% if link.maxPaidSessions %}<span class="text-secondary">/{{ link.maxPaidSessions }}</span>{% endif %}{% if link.totalSessions %} <span class="text-secondary fs-6">({{ link.totalSessions }} sessions)</span>{% endif %}</td>
+          <td>{{ when(link.expiresAt) }}</td>
+          <td class="text-end">
+            <a href="/payment-links/{{ link.id }}" target="_blank" class="btn btn-sm">{{ i.icon('external-link', 14) }} Abrir checkout</a>
+            {% if link.status == 'active' %}
+            <form class="d-inline" method="post" action="/dashboard/links/{{ link.id }}/delete"><button class="btn btn-sm btn-outline-danger">{{ i.icon('trash', 14) }} Cancelar</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">
+          <div class="empty py-5">
+            <div class="empty-icon">{{ i.icon('shopping-cart', 40) }}</div>
+            <p class="empty-title">Nenhum link de pagamento</p>
+            <p class="empty-subtitle text-secondary">crie um acima ou via <code>POST /core/v5/paymentlinks</code></p>
+          </div>
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

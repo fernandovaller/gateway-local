@@ -459,6 +459,85 @@ class ApiSuiteTest extends WebTestCase
         self::assertSame(400, $status);
     }
 
+    public function testPaymentLinkCheckoutFlow(): void
+    {
+        // real contract: paymentlinks body with payment_settings/cart_settings
+        [$status, $b] = $this->api('POST', '/core/v5/paymentlinks', null, self::KEY, [
+            'type' => 'subscription',
+            'cart_settings' => ['items' => [['amount' => 1000]]],
+        ]);
+        self::assertSame(400, $status, json_encode($b ?? null)); // subscriptions not simulated
+
+        [$status, $b] = $this->api('POST', '/core/v5/paymentlinks', null, self::KEY, [
+            'type' => 'order',
+            'name' => 'Checkout CI',
+            'payment_settings' => ['accepted_payment_methods' => ['credit_card', 'pix']],
+            'cart_settings' => ['items' => [['name' => 'Item A', 'amount' => 2500]]],
+            'max_paid_sessions' => 2,
+        ]);
+        self::assertSame(200, $status, json_encode($b ?? null));
+        $linkId = $b['id'];
+        self::assertStringStartsWith('pl_', $linkId);
+        self::assertSame('active', $b['status']);
+        self::assertSame(2500, $b['total_cost']);
+        self::assertStringEndsWith('/payment-links/'.$linkId, $b['url']);
+
+        // hosted checkout renders without auth
+        $this->client->request('GET', '/payment-links/'.$linkId);
+        $html = $this->client->getResponse()->getContent();
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertStringContainsString('Checkout CI', $html);
+        self::assertStringContainsString('data-link', $html);
+
+        // declining card via link -> order created failed (same engine)
+        [$status, $pay] = $this->api('POST', '/payment-links/'.$linkId.'/pay', null, null, [
+            'payment_method' => 'credit_card',
+            'card' => ['number' => self::DECLINED_CARD, 'holder_name' => 'L T', 'exp_month' => 12, 'exp_year' => 2030, 'cvv' => '123'],
+        ]);
+        self::assertSame(200, $status, json_encode($pay ?? null));
+        self::assertSame('failed', $pay['order_status']);
+        self::assertNull($pay['success_url'] ?? null);
+
+        // approved card -> order paid, paid session counter increments
+        [$status, $pay2] = $this->api('POST', '/payment-links/'.$linkId.'/pay', null, null, [
+            'payment_method' => 'credit_card',
+            'card' => ['number' => self::APPROVED_CARD, 'holder_name' => 'L T', 'exp_month' => 12, 'exp_year' => 2030, 'cvv' => '123'],
+        ]);
+        self::assertSame(200, $status, json_encode($pay2 ?? null));
+        self::assertSame('paid', $pay2['order_status']);
+
+        // unpaid method not accepted by this link
+        [$status] = $this->api('POST', '/payment-links/'.$linkId.'/pay', null, null, ['payment_method' => 'boleto']);
+        self::assertSame(400, $status);
+
+        // pix flow via link -> pending -> settle -> paid (2 paid sessions)
+        [$status, $pix] = $this->api('POST', '/payment-links/'.$linkId.'/pay', null, null, ['payment_method' => 'pix']);
+        self::assertSame(200, $status, json_encode($pix ?? null));
+        self::assertSame('pending', $pix['order_status']);
+        self::assertNotNull($pix['charge']['last_transaction']['qr_code']);
+
+        [$status, $st] = $this->api('POST', '/payment-links/'.$linkId.'/settle', null, null, ['order_id' => $pix['order_id']]);
+        self::assertSame(200, $status, json_encode($st ?? null));
+        self::assertSame('paid', $st['order_status']);
+
+        [$status, $link] = $this->api('GET', '/core/v5/paymentlinks/'.$linkId);
+        self::assertSame(200, $status);
+        self::assertSame(2, $link['total_paid_sessions']);
+        self::assertGreaterThanOrEqual(1, $link['total_sessions']); // checkout opens counted
+
+        // max_paid_sessions reached
+        [$status, $pay3] = $this->api('POST', '/payment-links/'.$linkId.'/pay', null, null, [
+            'payment_method' => 'credit_card',
+            'card' => ['number' => self::APPROVED_CARD, 'holder_name' => 'L T', 'exp_month' => 12, 'exp_year' => 2030],
+        ]);
+        self::assertSame(400, $status, json_encode($pay3 ?? null));
+        self::assertStringContainsString('max_paid_sessions', $pay3['message']);
+
+        // cancel link
+        [$status] = $this->api('DELETE', '/core/v5/paymentlinks/'.$linkId);
+        self::assertSame(200, $status);
+    }
+
     // ---- helpers ----
 
     /**

@@ -1,0 +1,234 @@
+{% import '_icons.html.twig' as i %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagar — {{ link.name ?? link.id }}</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/tabler/tabler.min.css">
+<style>
+  .brand-mark { width: 2.2rem; height: 2.2rem; border-radius: .6rem;
+    background: linear-gradient(135deg, #066fd1, #42a5f5); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  pre.raw-body { font-size: .76rem; white-space: pre-wrap; word-break: break-all;
+    background: var(--tblr-code-bg, #f8f9fb); border-radius: 8px; padding: .6rem; margin: 0; }
+</style>
+</head>
+<body class="d-flex flex-column" style="min-height:100vh">
+<div class="page" style="height:auto">
+  <div class="page-wrapper" style="height:auto">
+    <div class="page-body flex-grow-0">
+      <div class="container-tight py-4">
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <span class="brand-mark">{{ i.icon('credit-card', 20) }}</span>
+          <span class="fw-bold">gateway-local</span>
+          <span class="badge bg-secondary-lt">checkout de teste</span>
+        </div>
+
+        <div class="card">
+          <div class="card-body">
+            <h1 class="fs-2 mb-1">{{ link.name ?? 'Checkout' }}</h1>
+            <div class="text-secondary mb-3">
+              {% if link.status != 'active' %}<span class="badge bg-secondary-lt">link {{ link.status }}</span>{% endif %}
+              {% if link.expiresAt %}expira {{ link.expiresAt|date('d/m/Y H:i') }} UTC{% endif %}
+            </div>
+            <table class="table table-transparent mb-2">
+              {% for item in link.items %}
+              <tr>
+                <td>{{ item.name ?? item.description ?? 'Item' }} {% if (item.quantity ?? 1) > 1 %}×{{ item.quantity }}{% endif %}</td>
+                <td class="text-end">R$ {{ ((item.amount * (item.quantity ?? 1))/100)|number_format(2, ',', '.') }}</td>
+              </tr>
+              {% endfor %}
+              <tr class="fw-bold">
+                <td>Total</td>
+                <td class="text-end">R$ {{ total }}</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        {% if link.status != 'active' %}
+          <div class="alert alert-warning">Este link não está mais ativo.</div>
+        {% elseif expired %}
+          <div class="alert alert-danger">Este link expirou.</div>
+        {% else %}
+        <div class="card mt-3" id="paycard" data-link="{{ link.id }}" data-total="{{ total }}">
+          <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+              {% if link.isMethodAccepted('credit_card') %}
+              <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-card" type="button" role="tab">Cartão</button></li>
+              {% endif %}
+              {% if link.isMethodAccepted('pix') %}
+              <li class="nav-item" role="presentation"><button class="nav-link {% if not link.isMethodAccepted('credit_card') %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tab-pix" type="button" role="tab">Pix</button></li>
+              {% endif %}
+              {% if link.isMethodAccepted('boleto') %}
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-boleto" type="button" role="tab">Boleto</button></li>
+              {% endif %}
+            </ul>
+          </div>
+          <div class="card-body">
+
+            {% if link.isMethodAccepted('credit_card') %}
+            <div class="tab-pane" role="tabpanel" id="tab-card">
+              <div class="row g-2">
+                <div class="col-12"><input class="form-control" id="card-number" placeholder="4000 0000 0000 0002"></div>
+                <div class="col-12"><input class="form-control" id="card-holder" placeholder="Nome do portador" value="MARIA SILVA"></div>
+                <div class="col-4"><input class="form-control" id="card-exp-month" placeholder="12" value="12"></div>
+                <div class="col-4"><input class="form-control" id="card-exp-year" placeholder="2030" value="2030"></div>
+                <div class="col-4"><input class="form-control" id="card-cvv" placeholder="123" value="123"></div>
+                <div class="col-12 mt-2"><button class="btn btn-success w-100" id="btn-pay-card">{{ i.icon('check', 15) }} Pagar com cartão</button></div>
+              </div>
+            </div>
+            {% endif %}
+
+            {% if link.isMethodAccepted('pix') %}
+            <div class="tab-pane" role="tabpanel" id="tab-pix" {% if link.isMethodAccepted('credit_card') %}hidden{% endif %}>
+              <div class="text-secondary mb-2">Abra o app do banco e escaneie o QR, ou use copia-e-cola. (simulador)</div>
+              <button class="btn btn-primary w-100 mb-2" id="btn-pay-pix">Gerar Pix de R$ {{ total }}</button>
+              <div id="pix-area" class="text-center" hidden>
+                <img id="pix-qr" alt="QR Pix" width="180" class="qr-preview mb-2">
+                <div class="d-flex gap-1 align-items-center justify-content-center mb-2">
+                  <code class="text-break" id="pix-code"></code>
+                  <button class="btn btn-sm btn-outline-secondary" id="btn-pix-copy">{{ i.icon('copy', 13) }}</button>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+            {% if link.isMethodAccepted('boleto') %}
+            <div class="tab-pane" role="tabpanel" id="tab-boleto" hidden>
+              <div class="text-secondary mb-2">O boleto simulado registra pendência; confirme o pagamento abaixo.</div>
+              <button class="btn btn-primary w-100 mb-2" id="btn-pay-boleto">Gerar boleto de R$ {{ total }}</button>
+              <div id="boleto-area" hidden>
+                <div class="mb-1 text-break"><code id="boleto-line"></code></div>
+                <a id="boleto-doc" class="fs-7" target="_blank">ver documento do boleto</a>
+              </div>
+            </div>
+            {% endif %}
+
+            <div id="result" class="alert alert-success mt-3" hidden></div>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="text-secondary fs-7 text-center mt-3">
+          ambiente de desenvolvimento — os pagamentos são fictícios · <a href="https://github.com/fernandovaller/gateway-local">gateway-local</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/tabler/tabler.min.js"></script>
+<script>
+(function () {
+  var link = document.getElementById('paycard').dataset.link;
+  var total = document.getElementById('paycard').dataset.total;
+  var result = document.getElementById('result');
+  var state = {};
+
+  function show(kind, text) {
+    result.hidden = false;
+    result.className = 'alert mt-3 alert-' + (kind === 'error' ? 'danger' : kind === 'warn' ? 'warning' : 'success');
+    result.innerHTML = text;
+  }
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); });
+  }
+
+  function afterPaid(data) {
+    if (data.order_status === 'paid') {
+      show('success', '<strong>Pedido pago!</strong> order_id: <code>' + data.order_id + '</code>'
+        + (data.success_url ? ' · redirecionar para: <a href="' + data.success_url + '">' + data.success_url + '</a>' : ''));
+    } else {
+      show('error', '<strong>Pedido ' + data.order_status + '</strong> — payment method recusado pelo simulador (order_id: <code>' + data.order_id + '</code>). Use um cartão de teste aprovável.');
+    }
+  }
+
+  var payCardBtn = document.getElementById('btn-pay-card');
+  if (payCardBtn) {
+    payCardBtn.addEventListener('click', function () {
+      payCardBtn.disabled = true;
+      post('/payment-links/' + link + '/pay', {
+        payment_method: 'credit_card',
+        name: document.getElementById('card-holder').value,
+        card: {
+          number: document.getElementById('card-number').value.replace(/\D/g, ''),
+          holder_name: document.getElementById('card-holder').value,
+          exp_month: parseInt(document.getElementById('card-exp-month').value, 10) || 12,
+          exp_year: parseInt(document.getElementById('card-exp-year').value, 10) || 2030,
+          cvv: document.getElementById('card-cvv').value || undefined
+        }
+      }).then(function (r) {
+        if (!r.ok) { show('error', '<strong>Recusado:</strong> ' + (r.body.message || 'erro')); return; }
+        afterPaid(r.body);
+      }).finally(function () { payCardBtn.disabled = false; });
+    });
+  }
+
+  var pixBtn = document.getElementById('btn-pay-pix');
+  if (pixBtn) {
+    pixBtn.addEventListener('click', function () {
+      pixBtn.disabled = true;
+      post('/payment-links/' + link + '/pay', { payment_method: 'pix' }).then(function (r) {
+        if (!r.ok) { show('error', '<strong>Erro:</strong> ' + (r.body.message || 'erro')); return; }
+        state.order = r.body.order_id;
+        var tx = r.body.charge.last_transaction;
+        document.getElementById('pix-qr').src = tx.qr_code_url.replace(/^https?:\/\/[a-z0-9.:-]+/, window.location.origin);
+        document.getElementById('pix-code').textContent = tx.qr_code;
+        document.getElementById('pix-area').hidden = false;
+        show('warn', '<strong>Aguardando pagamento Pix…</strong> depois clique: <button class="btn btn-sm btn-success" id="btn-pix-done">{{ i.icon('check', 13) }} Já paguei no app</button>');
+        document.getElementById('btn-pix-done').addEventListener('click', settlePending);
+      }).finally(function () { pixBtn.disabled = false; });
+    });
+  }
+
+  var boletoBtn = document.getElementById('btn-pay-boleto');
+  if (boletoBtn) {
+    boletoBtn.addEventListener('click', function () {
+      boletoBtn.disabled = true;
+      post('/payment-links/' + link + '/pay', { payment_method: 'boleto' }).then(function (r) {
+        if (!r.ok) { show('error', '<strong>Erro:</strong> ' + (r.body.message || 'erro')); return; }
+        state.order = r.body.order_id;
+        var tx = r.body.charge.last_transaction;
+        document.getElementById('boleto-line').textContent = tx.line;
+        document.getElementById('boleto-doc').href = tx.url.replace(/^https?:\/\/[a-z0-9.:-]+/, window.location.origin);
+        document.getElementById('boleto-area').hidden = false;
+        show('warn', '<strong>Aguardando pagamento do boleto…</strong> depois clique no botão abaixo.');
+        var wrap = document.createElement('button');
+        wrap.className = 'btn btn-sm btn-success mt-2';
+        wrap.id = 'btn-boleto-done';
+        wrap.innerHTML = 'Já paguei o boleto';
+        result.appendChild(wrap);
+        document.getElementById('btn-boleto-done').addEventListener('click', settlePending);
+      }).finally(function () { boletoBtn.disabled = false; });
+    });
+  }
+
+  function settlePending() {
+    if (!state.order) return;
+    post('/payment-links/' + link + '/settle', { order_id: state.order }).then(function (r) {
+      if (!r.ok) { show('error', '<strong>Erro:</strong> ' + (r.body.message || 'erro')); return; }
+      afterPaid(r.body);
+    });
+  }
+
+  var pixCopy = document.getElementById('btn-pix-copy');
+  if (pixCopy) {
+    pixCopy.addEventListener('click', function () {
+      navigator.clipboard && navigator.clipboard.writeText(document.getElementById('pix-code').textContent);
+      pixCopy.innerHTML = '{{ i.icon('check', 13) }}';
+    });
+  }
+})();
+</script>
+</body>
+</html>

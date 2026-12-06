@@ -24,7 +24,9 @@ class GatewayExceptionSubscriber implements EventSubscriberInterface
 
     public function onKernelException(ExceptionEvent $event): void
     {
-        if (!str_starts_with($event->getRequest()->getPathInfo(), '/core/')) {
+        $path = $event->getRequest()->getPathInfo();
+        $isApiPath = str_starts_with($path, '/core/') || str_starts_with($path, '/payment-links/');
+        if (!$isApiPath) {
             return;
         }
 
