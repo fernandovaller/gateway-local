@@ -11,6 +11,7 @@ use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Transaction;
 use App\Repository\CardRepository;
+use App\Repository\CardTokenRepository;
 use App\Repository\CustomerRepository;
 use App\Webhooks\WebhookDispatcher;
 use App\Webhooks\WebhookEvents;
@@ -29,6 +30,7 @@ class CreateOrderHandler
         private EntityManagerInterface $em,
         private CustomerRepository $customers,
         private CardRepository $cards,
+        private CardTokenRepository $tokens,
         private CardSimulator $simulator,
         private WebhookDispatcher $webhooks,
         private RequestStack $requests,
@@ -396,7 +398,22 @@ class CreateOrderHandler
         }
 
         if (isset($creditCard['card_token'])) {
-            throw new GatewayException('card_token is not supported by the local gateway', 400);
+            $token = $this->tokens->find((string) $creditCard['card_token']);
+            if ($token === null) {
+                throw new GatewayException(\sprintf('card token not found: %s', $creditCard['card_token']), 404);
+            }
+
+            return [
+                'entity' => null,
+                'number_digits' => $token->getNumber(),
+                'cvv' => $token->getCvv(),
+                'holder_name' => $token->getHolderName(),
+                'exp_month' => ['month' => $token->getExpMonth(), 'year' => $token->getExpYear()],
+                'brand' => $token->getBrand(),
+                'holder_document' => $token->getHolderDocument(),
+                'label' => $token->getLabel(),
+                'billing_address' => is_array($creditCard['billing_address'] ?? null) ? $creditCard['billing_address'] : null,
+            ];
         }
 
         $cardPayload = $creditCard['card'] ?? null;
