@@ -77,11 +77,15 @@ class DashboardOrdersController
         }
 
         try {
+            $refundAmount = $action === 'refund' && (int) $request->request->get('amount', 0) > 0
+                ? (int) $request->request->get('amount')
+                : null;
+
             match ($action) {
                 'pay' => $this->settlement->settle($charge, ChargeSettlement::OUTCOME_PAID, 'Paid from dashboard'),
                 'fail' => $this->settlement->settle($charge, ChargeSettlement::OUTCOME_FAILED, 'Failed from dashboard'),
                 'cancel' => $this->cancellation->cancelPending($charge),
-                'refund' => $this->cancellation->refund($charge),
+                'refund' => $this->cancellation->refund($charge, null, $refundAmount),
                 'capture' => $this->settlement->capture($charge),
                 'complete-refund' => $this->cancellation->completeRefund($charge),
             };

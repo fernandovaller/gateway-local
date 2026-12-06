@@ -79,16 +79,13 @@ class ChargeController
         if (isset($body['amount']) && (!is_int($body['amount']) || $body['amount'] <= 0)) {
             throw new GatewayException('amount must be a positive integer', 400);
         }
-        if (isset($body['amount']) && $body['amount'] !== $charge->getAmount()) {
-            throw new GatewayException('partial cancel/refund is not simulated (amount must equal the charge total for now)', 400);
-        }
 
         $reason = isset($body['reason']) ? (string) $body['reason'] : null;
 
         // Real gateway semantics per payment method and status.
         match ($charge->getStatus()) {
             Charge::STATUS_PENDING, Charge::STATUS_AUTHORIZED_PENDING_CAPTURE => $this->cancellation->cancelPending($charge, $reason),
-            Charge::STATUS_PAID => $this->cancellation->refund($charge, $reason),
+            Charge::STATUS_PAID, Charge::STATUS_PARTIAL_REFUNDED => $this->cancellation->refund($charge, $reason, $body['amount'] ?? null),
             Charge::STATUS_PROCESSING => $this->cancellation->completeRefund($charge),
             default => throw new GatewayException(
                 \sprintf('charge %s cannot be canceled/refunded from status "%s"', $chargeId, $charge->getStatus()),

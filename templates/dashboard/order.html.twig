@@ -92,9 +92,11 @@
           <button class="btn btn-primary w-100 btn-sm">{{ i.icon('check', 15) }} Capturar</button></form>
         <form method="post" action="/dashboard/charges/{{ charge.id }}/cancel">
           <button class="btn btn-outline-secondary w-100 btn-sm">{{ i.icon('ban', 15) }} Cancelar</button></form>
-      {% elseif charge.status == 'paid' %}
-        <form method="post" action="/dashboard/charges/{{ charge.id }}/refund">
-          <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button></form>
+      {% elseif charge.status == 'paid' or charge.status == 'partial_refunded' %}
+        <form method="post" action="/dashboard/charges/{{ charge.id }}/refund" class="d-flex flex-column align-items-end gap-1">
+          <input type="number" name="amount" class="form-control form-control-sm text-end" placeholder="centavos (vazio = total)" style="width:100%">
+          <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button>
+        </form>
       {% elseif charge.status == 'processing' and charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
         <form method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund">
           <button class="btn btn-primary w-100 btn-sm">{{ i.icon('check', 15) }} Concluir estorno</button></form>

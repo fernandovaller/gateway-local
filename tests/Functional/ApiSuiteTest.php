@@ -560,6 +560,51 @@ class ApiSuiteTest extends WebTestCase
         self::assertSame(200, $status);
     }
 
+    public function testPartialRefundAccumulation(): void
+    {
+        [, $o] = $this->createOrder(2500, self::APPROVED_CARD);
+        $chargeId = $o['charges'][0]['id'];
+
+        // first partial: charge partial_refunded, order remains paid
+        [$status, $c1] = $this->api('DELETE', '/core/v5/charges/'.$chargeId, null, self::KEY, ['amount' => 1000]);
+        self::assertSame(200, $status, json_encode($c1 ?? null));
+        self::assertSame('partial_refunded', $c1['status']);
+        self::assertSame(1000, $c1['canceled_amount']);
+        self::assertSame(2500, $c1['paid_amount']);
+        self::assertSame('partial_refunded', $c1['last_transaction']['status']);
+        self::assertSame(1000, $c1['last_transaction']['amount']);
+        self::assertSame('cancel', $c1['last_transaction']['operation_type']);
+
+        [, $o1] = $this->api('GET', '/core/v5/orders/'.$o['id']);
+        self::assertSame('paid', $o1['status']);
+
+        // balance guard
+        [$status, $b] = $this->api('DELETE', '/core/v5/charges/'.$chargeId, null, self::KEY, ['amount' => 2000]);
+        self::assertSame(400, $status, json_encode($b ?? null));
+
+        // second partial reaching the total: charge fully canceled
+        [$status, $c2] = $this->api('DELETE', '/core/v5/charges/'.$chargeId, null, self::KEY, ['amount' => 1500]);
+        self::assertSame(200, $status, json_encode($c2 ?? null));
+        self::assertSame('canceled', $c2['status']);
+        self::assertSame(2500, $c2['canceled_amount']);
+        self::assertSame('refunded', $c2['last_transaction']['status']);
+        self::assertSame(1500, $c2['last_transaction']['amount']);
+
+        [, $o2] = $this->api('GET', '/core/v5/orders/'.$o['id']);
+        self::assertSame('canceled', $o2['status']);
+
+        // pending charge: partial cancel is not a thing in the real flow (full void)
+        [, $o3] = $this->createOrder(800, pix: true);
+        [$status, $b] = $this->api('DELETE', '/core/v5/charges/'.$o3['charges'][0]['id'], null, self::KEY, ['amount' => 300]);
+        self::assertSame(200, $status, json_encode($b ?? null));
+        self::assertSame('canceled', $b['status']);
+        self::assertSame(800, $b['canceled_amount']);
+
+        // canceled charges cannot be refunded again
+        [$status] = $this->api('DELETE', '/core/v5/charges/'.$o3['charges'][0]['id'], null, self::KEY, ['amount' => 300]);
+        self::assertSame(400, $status);
+    }
+
     public function testWebhookChaosModes(): void
     {
         // fail: synthetic 500 recorded, delivery stays pending (backoff)

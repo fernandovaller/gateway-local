@@ -72,57 +72,87 @@ class ChargeCancellation
     }
 
     /**
-     * Refunds a paid charge (estorno). Credit card settles immediately;
-     * pix/boleto enter 'processing' with a pending_refund transaction.
+     * Refunds a paid charge (estorno), full or partial. Full refunds follow
+     * the real gateway: credit card settles immediately (charge 'canceled',
+     * NEW transaction 'refunded' with operation_type 'cancel'); pix/boleto
+     * enter 'processing' with a 'pending_refund' transaction. Partial
+     * refunds (amount < remaining balance) settle immediately into
+     * 'partial_refunded' for every method (documented simplification).
      *
      * @return array{charge: string, order: string}
      */
-    public function refund(Charge $charge, ?string $reason = null): array
+    public function refund(Charge $charge, ?string $reason = null, ?int $amount = null): array
     {
-        $this->assertMutable($charge, [Charge::STATUS_PAID]);
+        $this->assertMutable($charge, [Charge::STATUS_PAID, Charge::STATUS_PARTIAL_REFUNDED]);
+        $total = $charge->getAmount();
+        $already = $charge->getCanceledAmount();
+
+        if ($amount !== null) {
+            if ($amount <= 0 || $amount > $total) {
+                throw new GatewayException('amount must be a positive integer up to the charge total', 400);
+            }
+            if ($already + $amount > $total) {
+                throw new GatewayException(\sprintf('amount exceeds the refundable balance (%d of %d already refunded)', $already, $total), 400);
+            }
+        } else {
+            $amount = $total - $already;
+        }
+
         $order = $charge->getOrder();
         $source = $charge->getLastTransaction();
 
         $refundTx = new Transaction(IdGenerator::transactionId());
         $refundTx->setTransactionType($source?->getTransactionType() ?? $charge->getPaymentMethod());
-        $refundTx->setAmount($charge->getAmount());
+        $refundTx->setAmount($amount);
         $refundTx->setInstallments($source?->getInstallments() ?? 1);
         $refundTx->setOperationType('cancel');
         $refundTx->setCard($source?->getCard());
         $refundTx->setAcquirerName($source?->getAcquirerName());
         $refundTx->setAcquirerTid($source?->getAcquirerTid());
         $refundTx->setAcquirerNsu($source?->getAcquirerNsu());
-        if ($charge->getPaymentMethod() === Transaction::TYPE_CREDIT_CARD) {
-            // Acquirer refunds settle synchronously.
-            $refundTx->setStatus(Transaction::STATUS_REFUNDED);
-            $refundTx->setSuccess(true);
-            $refundTx->setAcquirerReturnCode('0000');
-            $refundTx->setAcquirerMessage($reason !== null ? 'Refunded (reason '.$reason.')' : 'Refunded');
-            $refundTx->setGatewayResponse(['code' => '0000', 'message' => 'Refunded']);
+        $refundTx->setAcquirerReturnCode('0000');
 
-            $charge->setStatus(Charge::STATUS_CANCELED);
-            $charge->setCanceledAmount($charge->getAmount());
+        $refundMessage = $reason !== null ? 'Refunded (reason '.$reason.')' : 'Refunded';
+        $isFull = ($already + $amount) === $total;
+
+        if ($charge->getPaymentMethod() === Transaction::TYPE_CREDIT_CARD || !$isFull) {
+            // Synchronous: credit card always; partial refunds for all methods.
+            $refundTx->setStatus($isFull ? Transaction::STATUS_REFUNDED : Transaction::STATUS_PARTIAL_REFUNDED);
+            $refundTx->setSuccess(true);
+            $refundTx->setAcquirerMessage($refundMessage);
+            $refundTx->setGatewayResponse(['code' => '0000', 'message' => $refundMessage]);
+
+            if ($isFull) {
+                $charge->setStatus(Charge::STATUS_CANCELED);
+            } else {
+                $charge->setStatus(Charge::STATUS_PARTIAL_REFUNDED);
+            }
         } else {
-            // Pix/boleto refunds lag at the acquirer.
+            // Full pix/boleto refunds lag at the acquirer (two-phase).
             $refundTx->setStatus(Transaction::STATUS_PENDING_REFUND);
             $refundTx->setSuccess(false);
 
             $charge->setStatus(Charge::STATUS_PROCESSING);
         }
 
+        $charge->setCanceledAmount($already + $amount);
         $charge->addTransaction($refundTx);
 
         $orderStatus = OrderStatusSync::sync($order);
         $this->em->flush();
 
-        if ($charge->getStatus() === Charge::STATUS_CANCELED) {
-            $this->webhooks->dispatch(WebhookEvents::CHARGE_REFUNDED, $charge);
-        } else {
+        if ($charge->getStatus() === Charge::STATUS_PROCESSING) {
             $this->webhooks->dispatch(WebhookEvents::CHARGE_PROCESSING, $charge);
+        } else {
+            $this->webhooks->dispatch(WebhookEvents::CHARGE_REFUNDED, $charge);
         }
         $this->maybeDispatchOrderCanceled($order, $orderStatus);
 
-        $this->logger?->info('Charge refund started', ['charge' => $charge->getId(), 'method' => $charge->getPaymentMethod()]);
+        $this->logger?->info($isFull ? 'Charge refunded (full)' : 'Charge refunded (partial)', [
+            'charge' => $charge->getId(),
+            'method' => $charge->getPaymentMethod(),
+            'amount' => $amount,
+        ]);
 
         return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
     }

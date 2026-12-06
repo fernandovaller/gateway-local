@@ -22,6 +22,7 @@ class Transaction
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELED = 'canceled';
     public const STATUS_REFUNDED = 'refunded';
+    public const STATUS_PARTIAL_REFUNDED = 'partial_refunded';
     public const STATUS_PENDING_REFUND = 'pending_refund';
 
     #[ORM\Id]
