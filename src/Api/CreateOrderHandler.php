@@ -489,6 +489,12 @@ class CreateOrderHandler
 
         $simulation = $this->simulate($cardData['number_digits'] ?? '', $cardData['cvv'] ?? null);
 
+        // Per-key policy: decline every card payment for this simulator key.
+        $apiKey = $this->requests->getCurrentRequest()?->attributes->get('api_key');
+        if ($apiKey instanceof \App\Entity\ApiKey && $apiKey->declinesAllCards() && $simulation->approved) {
+            $simulation = new CardSimulation(CardSimulation::DECLINED, 'declined_by_policy', 'Card declined by simulator key policy');
+        }
+
         $card = null;
         if ($cardData !== null) {
             $card = $cardData['entity'];

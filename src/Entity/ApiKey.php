@@ -31,6 +31,14 @@ class ApiKey
     #[ORM\Column(name: 'last_used_at', nullable: true)]
     private ?\DateTimeImmutable $lastUsedAt = null;
 
+    /**
+     * Simulation behavior overrides for this key: 'cards' => 'auto'|'decline'
+     * (decline every card payment) and 'latency_ms' => int (artificial delay
+     * on /core/v5 responses) — useful to exercise retry/refusal paths.
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $behaviors = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -85,6 +93,47 @@ class ApiKey
     public function getLastUsedAt(): ?\DateTimeImmutable
     {
         return $this->lastUsedAt;
+    }
+
+    public function getBehaviors(): ?array
+    {
+        return $this->behaviors;
+    }
+
+    public function setBehaviors(?array $behaviors): static
+    {
+        $this->behaviors = is_array($behaviors) ? $behaviors : null;
+
+        return $this;
+    }
+
+    public function declinesAllCards(): bool
+    {
+        return ($this->behaviors['cards'] ?? null) === 'decline';
+    }
+
+    public function latencyMs(): int
+    {
+        $value = $this->behaviors['latency_ms'] ?? 0;
+
+        return is_int($value) ? min(max($value, 0), 10_000) : 0;
+    }
+
+    public static function sanitizeBehaviors(mixed $input): ?array
+    {
+        if (!is_array($input) || $input === []) {
+            return null;
+        }
+
+        $out = [];
+        if (($input['cards'] ?? null) === 'decline') {
+            $out['cards'] = 'decline';
+        }
+        if (isset($input['latency_ms']) && is_int($input['latency_ms']) && $input['latency_ms'] > 0) {
+            $out['latency_ms'] = min($input['latency_ms'], 10_000);
+        }
+
+        return $out !== [] ? $out : null;
     }
 
     public function markUsed(): static

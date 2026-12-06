@@ -459,6 +459,28 @@ class ApiSuiteTest extends WebTestCase
         self::assertSame(400, $status);
     }
 
+    public function testKeyBehaviourDeclinesCards(): void
+    {
+        $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
+        $apiKey = new \App\Entity\ApiKey();
+        $apiKey->setKey('sk_local_decline-me');
+        $apiKey->setLabel('ci decline key');
+        $apiKey->setBehaviors(['cards' => 'decline']);
+        $em->persist($apiKey);
+        $em->flush();
+        $em->clear();
+
+        [$status, $o] = $this->createOrder(2100, self::APPROVED_CARD, key: 'sk_local_decline-me');
+        self::assertSame(200, $status, json_encode($o ?? null));
+        self::assertSame('failed', $o['status']);
+        self::assertSame('declined_by_policy', $o['charges'][0]['last_transaction']['acquirer_return_code']);
+        self::assertSame('Card declined by simulator key policy', $o['charges'][0]['last_transaction']['acquirer_message']);
+
+        // normal keys keep approving
+        [$status, $o2] = $this->createOrder(2200, self::APPROVED_CARD);
+        self::assertSame('paid', $o2['status']);
+    }
+
     public function testPaymentLinkCheckoutFlow(): void
     {
         // real contract: paymentlinks body with payment_settings/cart_settings
@@ -577,7 +599,7 @@ class ApiSuiteTest extends WebTestCase
     /**
      * @return array{0: int, 1: ?array}
      */
-    private function createOrder(int $amount, ?string $cardNumber = null, ?int $expYear = null, ?string $cvvOverride = null, bool $pix = false, ?string $useTokenId = null): array
+    private function createOrder(int $amount, ?string $cardNumber = null, ?int $expYear = null, ?string $cvvOverride = null, bool $pix = false, ?string $useTokenId = null, ?string $key = self::KEY): array
     {
         $payment = $pix
             ? ['payment_method' => 'pix', 'pix' => ['expires_in' => 600]]
@@ -589,7 +611,7 @@ class ApiSuiteTest extends WebTestCase
             $payment['credit_card']['card']['cvv'] = $cvvOverride;
         }
 
-        return $this->api('POST', '/core/v5/orders', null, self::KEY, [
+        return $this->api('POST', '/core/v5/orders', null, $key, [
             'items' => [['code' => 'ci', 'amount' => $amount, 'quantity' => 1]],
             'customer' => ['name' => 'CI Matrix'],
             'payments' => [$payment],

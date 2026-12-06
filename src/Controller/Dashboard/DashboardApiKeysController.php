@@ -59,6 +59,21 @@ class DashboardApiKeysController
         return new RedirectResponse('/dashboard/api-keys');
     }
 
+    #[Route('/dashboard/api-keys/{id}/behavior', name: 'dash_api_keys_behavior', methods: ['POST'])]
+    public function behavior(int $id, Request $request): RedirectResponse
+    {
+        if (($apiKey = $this->keys->find($id)) !== null) {
+            $apiKey->setBehaviors(\App\Entity\ApiKey::sanitizeBehaviors([
+                'cards' => $request->request->get('decline_cards') ? 'decline' : 'auto',
+                'latency_ms' => (int) $request->request->get('latency_ms', 0),
+            ]));
+            $this->em->flush();
+            $request->getSession()->getFlashBag()->add('success', 'Comportamento da chave atualizado.');
+        }
+
+        return new RedirectResponse('/dashboard/api-keys');
+    }
+
     #[Route('/dashboard/api-keys/{id}/delete', name: 'dash_api_keys_delete', methods: ['POST'])]
     public function delete(int $id, Request $request): RedirectResponse
     {
