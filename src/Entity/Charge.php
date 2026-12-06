@@ -19,6 +19,7 @@ class Charge
     public const STATUS_CANCELED = 'canceled';
     public const STATUS_AUTHORIZED_PENDING_CAPTURE = 'authorized_pending_capture';
     public const STATUS_PARTIAL_REFUNDED = 'partial_refunded';
+    public const STATUS_CHARGEDBACK = 'chargedback';
 
     #[ORM\Id]
     #[ORM\Column(length: 32)]

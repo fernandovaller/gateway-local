@@ -23,6 +23,7 @@ final class WebhookEvents
     public const CHARGE_CANCELED = 'charge.canceled';
     public const CHARGE_REFUNDED = 'charge.refunded';
     public const CHARGE_PROCESSING = 'charge.processing';
+    public const CHARGEBACK_RECEIVED = 'chargeback.received';
 
     public const ALL = [
         self::ORDER_CREATED,
@@ -38,5 +39,6 @@ final class WebhookEvents
         self::CHARGE_CANCELED,
         self::CHARGE_REFUNDED,
         self::CHARGE_PROCESSING,
+        self::CHARGEBACK_RECEIVED,
     ];
 }

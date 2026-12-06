@@ -631,6 +631,33 @@ class ApiSuiteTest extends WebTestCase
         self::assertSame(400, $status, json_encode($b ?? null));
     }
 
+    public function testChargebackDispute(): void
+    {
+        [$status, $hook] = $this->api('POST', '/core/v5/webhooks', null, self::KEY, [
+            'url' => 'http://127.0.0.1:9/nope', 'events' => ['chargeback.received'],
+        ]);
+        self::assertSame(200, $status, json_encode($hook ?? null));
+
+        [, $o] = $this->createOrder(1400, self::APPROVED_CARD);
+        $chargeId = $o['charges'][0]['id'];
+
+        // chargeback only makes sense on paid charges
+        [$status, $c] = $this->api('POST', '/core/v5/charges/'.$chargeId.'/chargeback', null, self::KEY, ['reason' => 'fraud']);
+        self::assertSame(200, $status, json_encode($c ?? null));
+        self::assertSame('chargedback', $c['status']);
+
+        [, $ob] = $this->api('GET', '/core/v5/orders/'.$o['id']);
+        self::assertSame($ob['status'] ?? null, 'paid');
+
+        $rows = $this->deliveries()->findBy(['event' => 'chargeback.received']);
+        self::assertGreaterThanOrEqual(1, count($rows));
+        self::assertSame($chargeId, $rows[0]->getEntityId());
+
+        // no double dispute
+        [$status] = $this->api('POST', '/core/v5/charges/'.$chargeId.'/chargeback');
+        self::assertSame(400, $status);
+    }
+
     // ---- helpers ----
 
     /**

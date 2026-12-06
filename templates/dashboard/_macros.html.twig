@@ -6,12 +6,13 @@
     'pending': 'bg-yellow-lt', 'pending_payment': 'bg-yellow-lt', 'open': 'bg-yellow-lt', 'processing': 'bg-azure-lt', 'pending_refund': 'bg-orange-lt', 'authorized_pending_capture': 'bg-azure-lt',
     'failed': 'bg-red-lt', 'payment_failed': 'bg-red-lt',
     'canceled': 'bg-secondary-lt', 'voided': 'bg-secondary-lt',
+    'chargedback': 'bg-purple-lt',
   } %}
   {% set txt = {
     'payment_failed': 'falhou', 'pending_payment': 'pend. pgto', 'pending_refund': 'estorno pend.',
     'open': 'aberto', 'paid': 'pago', 'processing': 'processando', 'canceled': 'cancelado',
     'failed': 'falhou', 'pending': 'pendente', 'captured': 'capturado', 'refunded': 'estornado',
-    'authorized_pending_capture': 'pend. captura',
+    'authorized_pending_capture': 'pend. captura', 'chargedback': 'chargeback',
   } %}
   <span class="badge {{ cls[status]|default('bg-secondary-lt') }}">{{ txt[status]|default(status) }}</span>
 {% endmacro %}

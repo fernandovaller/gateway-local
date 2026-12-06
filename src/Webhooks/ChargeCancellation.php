@@ -189,6 +189,29 @@ class ChargeCancellation
         return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
     }
 
+    /**
+     * Simulator tool: opens a chargeback dispute on a paid (or partially
+     * refunded) charge, per real vocabulary charge -> 'chargedback' and the
+     * 'chargeback.received' event (replaces charge.chargedback, which the
+     * real gateway retires by 2026-09).
+     *
+     * @return array{charge: string, order: string}
+     */
+    public function openChargeback(Charge $charge, ?string $reason = null): array
+    {
+        $this->assertMutable($charge, [Charge::STATUS_PAID, Charge::STATUS_PARTIAL_REFUNDED]);
+
+        $order = $charge->getOrder();
+        $charge->setStatus(Charge::STATUS_CHARGEDBACK);
+        $orderStatus = OrderStatusSync::sync($order);
+        $this->em->flush();
+
+        $this->webhooks->dispatch(WebhookEvents::CHARGEBACK_RECEIVED, $charge);
+        $this->logger?->info('Chargeback opened', ['charge' => $charge->getId(), 'reason' => $reason]);
+
+        return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
+    }
+
     private function maybeDispatchOrderCanceled(Order $order, string $orderStatus): void
     {
         if ($orderStatus === Order::STATUS_CANCELED) {

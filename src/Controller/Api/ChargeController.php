@@ -128,4 +128,29 @@ class ChargeController
 
         return new JsonResponse(PayloadBuilder::charge($charge));
     }
+
+    /**
+     * Simulator tool: opens a chargeback dispute on a paid charge (real
+     * vocabulary: 'chargedback' + chargeback.received event). The official
+     * API manages disputes in the dashboard, so this endpoint exists only
+     * in the simulator to exercise the integration's handling.
+     */
+    #[Route('/core/v5/charges/{chargeId}/chargeback', name: 'api_charges_chargeback', methods: ['POST'])]
+    public function chargeback(string $chargeId, Request $request): JsonResponse
+    {
+        $charge = $this->charges->find($chargeId);
+        if ($charge === null) {
+            throw new GatewayException(\sprintf('charge not found: %s', $chargeId), 404);
+        }
+
+        $reason = null;
+        if ($request->getContent() !== '') {
+            $body = JsonBody::parse($request);
+            $reason = isset($body['reason']) ? (string) $body['reason'] : null;
+        }
+
+        $this->cancellation->openChargeback($charge, $reason);
+
+        return new JsonResponse(PayloadBuilder::charge($charge));
+    }
 }

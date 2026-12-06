@@ -97,6 +97,9 @@
           <input type="number" name="amount" class="form-control form-control-sm text-end" placeholder="centavos (vazio = total)" style="width:100%">
           <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button>
         </form>
+        <form class="mt-1" method="post" action="/dashboard/charges/{{ charge.id }}/chargeback">
+          <button class="btn btn-dark w-100 btn-sm" title="Abrir disputa de chargeback (simulador)">Chargeback</button>
+        </form>
       {% elseif charge.status == 'processing' and charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
         <form method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund">
           <button class="btn btn-primary w-100 btn-sm">{{ i.icon('check', 15) }} Concluir estorno</button></form>
