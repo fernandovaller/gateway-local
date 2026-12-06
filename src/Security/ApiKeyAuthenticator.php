@@ -71,7 +71,7 @@ class ApiKeyAuthenticator
 
     /**
      * First-boot convenience: if the api_keys table is empty and the client
-     * presents the configured default key, create it and accept the request.
+     * presents an sk_… key (or the configured default), create it and accept.
      */
     private function seedOnFirstUse(array $candidateKeys): ?ApiKey
     {
@@ -79,12 +79,23 @@ class ApiKeyAuthenticator
             return null;
         }
 
-        $candidate = in_array($this->defaultKey, $candidateKeys, true) ? $this->defaultKey : $candidateKeys[0];
-        if (!str_starts_with((string) $candidate, 'sk_')) {
+        $candidate = null;
+        if ($this->defaultKey !== '' && in_array($this->defaultKey, $candidateKeys, true)) {
+            $candidate = $this->defaultKey;
+        } else {
+            foreach ($candidateKeys as $c) {
+                if (is_string($c) && $c !== '' && str_starts_with($c, 'sk_')) {
+                    $candidate = $c;
+                    break;
+                }
+            }
+        }
+
+        if ($candidate === null) {
             return null;
         }
 
-        $apiKey = $this->apiKeyRepository->ensureDefaultKey((string) $candidate);
+        $apiKey = $this->apiKeyRepository->ensureDefaultKey($candidate);
         $this->logger?->notice('Bootstrapped first api key from incoming basic auth', ['label' => $apiKey->getLabel()]);
 
         return $apiKey;

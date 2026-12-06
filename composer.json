@@ -1,6 +1,6 @@
 {
     "type": "project",
-    "license": "proprietary",
+    "license": "MIT",
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
@@ -74,5 +74,7 @@
     },
     "require-dev": {
         "symfony/maker-bundle": "^1.68"
-    }
+    },
+    "name": "fernandovaller/gateway-local",
+    "description": "Local Pagar.me v5 payment gateway simulator (Symfony/SQLite) for development"
 }

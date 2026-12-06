@@ -10,3 +10,6 @@
 /var/
 /vendor/
 ###< symfony/framework-bundle ###
+###> app: local secrets per install ###
+.env.dev
+###< app ###
