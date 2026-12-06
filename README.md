@@ -5,7 +5,7 @@ Simulador local do **Pagar.me Core API v5** para desenvolvimento — troque a
 rodar na sua máquina, inclusive os **webhooks de volta**, sem tocar no
 gateway real.
 
-![PHP](https://img.shields.io/badge/PHP-8.4%2B-777bb3) ![Symfony](https://img.shields.io/badge/Symfony-8.2-000000) ![SQLite](https://img.shields.io/badge/SQLite-3-003B57) ![License](https://img.shields.io/badge/license-MIT-green)
+![PHP](https://img.shields.io/badge/PHP-8.4%2B-777bb3) ![Symfony](https://img.shields.io/badge/Symfony-8.2-000000) ![SQLite](https://img.shields.io/badge/SQLite-3-003B57) ![License](https://img.shields.io/badge/license-MIT-green) [![CI](https://github.com/fernandovaller/gateway-local/actions/workflows/ci.yml/badge.svg)](https://github.com/fernandovaller/gateway-local/actions/workflows/ci.yml)
 
 Ideal para: testar integrações sem cartão real nem saldo de sandbox,
 reproduzir desenlaces (aprovado/recusado/antifraude) de forma
@@ -269,9 +269,14 @@ O painel usa [Tabler](https://tabler.io) v1.4 (MIT) self-hosted em
 Spec original do projeto em [SPEC.md](SPEC.md).
 
 ```bash
+composer test        # cria/migra o db de teste e roda a suíte PHPUnit
 bin/console lint:container     # valida DI
 bin/console doctrine:schema:validate
 ```
+
+A suíte (18 testes / 130 asserções) cobre a matriz de simulação pela
+superfície HTTP real. CI via [GitHub Actions](.github/workflows/ci.yml)
+executa lints + suíte a cada push/PR (badge no topo do README).
 
 Ideias bem-vindas via issues/PRs.
 
