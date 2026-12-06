@@ -19,8 +19,9 @@ recebe — tudo offline.
   <img src="docs/screenshots/orders.png" alt="Dashboard gateway-local — lista de pedidos" width="100%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/order-detail.png" alt="Detalhe do pedido com QR Pix e ações de simulação" width="49%">
-  <img src="docs/screenshots/orders-dark.png" alt="Dashboard em tema escuro" width="49%">
+  <img src="docs/screenshots/order-detail.png" alt="Detalhe do pedido com QR Pix e ações de simulação" width="32.5%">
+  <img src="docs/screenshots/checkout.png" alt="Checkout hospedado do link de pagamento" width="32.5%">
+  <img src="docs/screenshots/orders-dark.png" alt="Dashboard em tema escuro" width="32.5%">
 </p>
 
 ## Por que não apenas o sandbox oficial?
@@ -154,6 +155,29 @@ $header = $_SERVER['HTTP_PAGAR_ME_SIGNATURE'] ?? '';
 $valid  = Signature::verify($header, file_get_contents('php://input'), $secret);
 ```
 
+## Links de pagamento e checkout hospedado
+
+Venda web **sem escrever backend**: crie o link, abra a página de checkout
+fake no navegador e simule o pagamento — o pedido é criado pelos mesmos
+endpoints do projeto que recebe os webhooks.
+
+```bash
+curl -u 'sk_local_…:' -X POST http://127.0.0.1:8087/core/v5/paymentlinks \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "type": "order", "name": "Mensalidade",
+    "payment_settings": {"accepted_payment_methods": ["credit_card", "pix", "boleto"]},
+    "cart_settings": {"items": [{"name": "Mensalidade", "amount": 19900}]},
+    "expires_in": 60, "max_paid_sessions": 5
+  }'
+# → id pl_…, url http://127.0.0.1:8087/payment-links/pl_… (checkout hospedado)
+```
+
+No checkout: **cartão** (regras de teste aplicadas), **Pix** (QR + botão
+"já paguei") e **boleto** (digitável + documento). Os contadores
+`total_sessions`/`total_paid_sessions` e `max_paid_sessions` seguem o real;
+também dá para criar pela aba **Links** do dashboard.
+
 ## Tokenização (pagarme.js / TokenizeCard.js)
 
 O fluxo client-side do gateway real funciona no simulador. `POST /core/v5/tokens?appId=pk_…`
@@ -206,7 +230,8 @@ Todas as cobranças canceladas/estornadas → order `canceled`.
 `http://127.0.0.1:8087/` — sem login (bind local):
 
 - **Pedidos**: filtros, detalhe com QR do Pix, digitável e ações
-  pagar/falhar/cancelar/estornar/concluir por cobrança;
+  pagar/falhar/cancelar/estornar/capturar por cobrança;
+- **Links**: criação de links de pagamento e abertura do checkout hospedado;
 - **Clientes** e cartões do vault;
 - **Webhooks**: CRUD de endpoints, log de entregas com reenviar;
 - **Logs**: tráfego da API — payload **recebido × retornado** lado a lado,
@@ -228,7 +253,10 @@ Todas as cobranças canceladas/estornadas → order `canceled`.
 | `POST`/`GET` | `/core/v5/customers/{id}/cards` · `GET /cards/{id}` |
 | `GET` | `/core/v5/charges` · `GET /charges/{id}` |
 | `DELETE` | `/core/v5/charges/{id}` |
+| `POST` | `/core/v5/charges/{id}/capture` — captura de pré-autorização (auth_only) |
 | `POST` | `/core/v5/tokens?appId=pk_…` — tokenização client-side |
+| `POST`/`GET` | `/core/v5/paymentlinks` · `GET`/`DELETE /paymentlinks/{id}` |
+| `GET` | `/payment-links/{id}` — checkout hospedado (público) · `POST .../pay · .../settle` |
 | `POST`/`GET` | `/core/v5/webhooks` · `GET`/`DELETE /webhooks/{id}` |
 | `GET` | `/core/v5/pix/qr-codes/{tran}.png` · `/core/v5/boleto/charges/{ch}` |
 | `POST` | `/core/inbox/*` |

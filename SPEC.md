@@ -105,7 +105,11 @@ Tudo JSON1/Doctrine `json` para `metadata`, payloads e snapshots de resposta.
 
 **Fora de escopo (por decisão):** assinaturas/planos, split/repasset
 (`recipient_id`), antifraude real, wallets, vouchers/debit, Google Pay,
-multi-locale, alta escalabilidade.
+multi-locale, alta escalabilidade. Entregues além do escopo original:
+tokenização pagarme.js (`/core/v5/tokens` + shim local), logs de tráfego
+com inspeção request×response, pré-autorização/captura (`auth_only` +
+`POST /charges/{id}/capture`) e links de pagamento com checkout hospedado
+(`/core/v5/paymentlinks` + `/payment-links/{id}`), suíte PHPUnit e CI.
 
 ## 6. Notas de fidelidade descobertas contra a doc oficial
 
