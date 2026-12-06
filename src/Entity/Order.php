@@ -42,7 +42,7 @@ class Order
     private bool $closed = true;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'customer_id', referencedColumnName: 'id', nullable: true)]
+    #[ORM\JoinColumn(name: 'customer_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?Customer $customer = null;
 
     #[ORM\OneToMany(mappedBy: 'order', targetEntity: OrderItem::class, cascade: ['persist'], indexBy: 'id', orphanRemoval: true)]

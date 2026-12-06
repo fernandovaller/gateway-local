@@ -23,7 +23,7 @@ class Charge
     private string $id;
 
     #[ORM\ManyToOne(inversedBy: 'charges')]
-    #[ORM\JoinColumn(name: 'order_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\JoinColumn(name: 'order_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private Order $order;
 
     #[ORM\Column(length: 16)]
@@ -42,7 +42,7 @@ class Charge
     private int $canceledAmount = 0;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'card_id', referencedColumnName: 'id', nullable: true)]
+    #[ORM\JoinColumn(name: 'card_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?Card $card = null;
 
     #[ORM\Column(type: Types::JSON, nullable: true)]

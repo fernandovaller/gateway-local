@@ -27,7 +27,7 @@ class Transaction
     private string $id;
 
     #[ORM\ManyToOne(inversedBy: 'transactions')]
-    #[ORM\JoinColumn(name: 'charge_id', referencedColumnName: 'id', nullable: false)]
+    #[ORM\JoinColumn(name: 'charge_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private Charge $charge;
 
     #[ORM\Column(name: 'transaction_type', length: 24)]
@@ -52,7 +52,7 @@ class Transaction
     private ?string $operationType = null;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'card_id', referencedColumnName: 'id', nullable: true)]
+    #[ORM\JoinColumn(name: 'card_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?Card $card = null;
 
     #[ORM\Column(name: 'acquirer_name', length: 32, nullable: true)]
