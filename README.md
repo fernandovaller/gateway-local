@@ -209,6 +209,11 @@ Todas as cobranças canceladas/estornadas → order `canceled`.
   pagar/falhar/cancelar/estornar/concluir por cobrança;
 - **Clientes** e cartões do vault;
 - **Webhooks**: CRUD de endpoints, log de entregas com reenviar;
+- **Logs**: tráfego da API — payload **recebido × retornado** lado a lado,
+  com duração, status e resumo da chave (a `Authorization` nunca é gravada,
+  só o rótulo da chave autenticada); mantém as últimas
+  `GATEWAY_TRAFFIC_LOG_LIMIT` entradas (500 por padrão), desligável com
+  `GATEWAY_TRAFFIC_LOG_ENABLED=false`;
 - **Inbox**: `POST /core/inbox/<qualquer-nome>` captura e valida assinaturas
   (RequestBin embutido); alternativamente `php -S 127.0.0.1:9999 bin/dev/webhook-receiver.php`;
 - **Chaves**: gere uma por projeto.
@@ -236,6 +241,8 @@ Listas paginam como no real: `?page=&size=` → `{data, paging:{count,limit,offs
 GATEWAY_AUTO_PAY_SECONDS=0     # auto-pagamento pix/boleto (0 = off)
 GATEWAY_WEBHOOK_SECRET=local   # segredo do HMAC de assinatura
 GATEWAY_DEFAULT_KEY=           # vazio = self-seed com qualquer sk_…
+GATEWAY_TRAFFIC_LOG_ENABLED=true # log de tráfego da API no dashboard
+GATEWAY_TRAFFIC_LOG_LIMIT=500    # entradas mantidas
 ```
 
 ## Notas de fidelidade
