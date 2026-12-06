@@ -142,6 +142,13 @@ class WebhookDelivery
         return ++$this->attempts;
     }
 
+    public function setAttempts(int $attempts): static
+    {
+        $this->attempts = $attempts;
+
+        return $this;
+    }
+
     public function getNextAttemptAt(): ?\DateTimeImmutable
     {
         return $this->nextAttemptAt;
