@@ -353,8 +353,8 @@ class CreateOrderHandler
         }
 
         $operationType = (string) ($creditCard['operation_type'] ?? 'auth_and_capture');
-        if ($operationType !== 'auth_and_capture') {
-            throw new GatewayException('operation_type not simulated yet (only auth_and_capture in M1)', 400);
+        if (!in_array($operationType, ['auth_and_capture', 'auth_only'], true)) {
+            throw new GatewayException('operation_type must be auth_and_capture or auth_only', 400);
         }
 
         $installments = $creditCard['installments'] ?? 1;
@@ -500,18 +500,29 @@ class CreateOrderHandler
         }
 
         if ($simulation->approved) {
-            $transaction->setStatus(Transaction::STATUS_CAPTURED);
-            $transaction->setSuccess(true);
             $transaction->setAcquirerAuthCode(bin2hex(random_bytes(3)));
             $transaction->setAcquirerReturnCode('0000');
             $transaction->setAcquirerMessage($simulation->message);
-            $transaction->setGatewayResponse([
-                'code' => '0000',
-                'message' => $simulation->message,
-            ]);
 
-            $charge->setStatus(Charge::STATUS_PAID);
-            $charge->setPaidAmount($amount);
+            if ($operationType === 'auth_only') {
+                // authorization flows capture later (POST /charges/{id}/capture)
+                $transaction->setStatus(Transaction::STATUS_AUTHORIZED_PENDING_CAPTURE);
+                $transaction->setSuccess(true);
+                $transaction->setGatewayResponse([
+                    'code' => '0000',
+                    'message' => 'Authorized (pending capture)',
+                ]);
+                $charge->setStatus(Charge::STATUS_AUTHORIZED_PENDING_CAPTURE);
+            } else {
+                $transaction->setStatus(Transaction::STATUS_CAPTURED);
+                $transaction->setSuccess(true);
+                $transaction->setGatewayResponse([
+                    'code' => '0000',
+                    'message' => $simulation->message,
+                ]);
+                $charge->setStatus(Charge::STATUS_PAID);
+                $charge->setPaidAmount($amount);
+            }
         } else {
             $transaction->setStatus(Transaction::STATUS_FAILED);
             $transaction->setSuccess(false);

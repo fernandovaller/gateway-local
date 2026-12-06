@@ -66,7 +66,7 @@ class DashboardOrdersController
      * complete-refund (cancellation lifecycle).
      */
     #[Route('/dashboard/charges/{chargeId}/{action}', name: 'dash_charge_action', methods: ['POST'],
-        requirements: ['action' => 'pay|fail|cancel|refund|complete-refund'])]
+        requirements: ['action' => 'pay|fail|cancel|refund|capture|complete-refund'])]
     public function chargeAction(string $chargeId, string $action, Request $request): RedirectResponse
     {
         $charge = $this->charges->find($chargeId);
@@ -82,6 +82,7 @@ class DashboardOrdersController
                 'fail' => $this->settlement->settle($charge, ChargeSettlement::OUTCOME_FAILED, 'Failed from dashboard'),
                 'cancel' => $this->cancellation->cancelPending($charge),
                 'refund' => $this->cancellation->refund($charge),
+                'capture' => $this->settlement->capture($charge),
                 'complete-refund' => $this->cancellation->completeRefund($charge),
             };
         } catch (\Throwable $e) {

@@ -17,6 +17,7 @@ class Charge
     public const STATUS_PROCESSING = 'processing';
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELED = 'canceled';
+    public const STATUS_AUTHORIZED_PENDING_CAPTURE = 'authorized_pending_capture';
 
     #[ORM\Id]
     #[ORM\Column(length: 32)]

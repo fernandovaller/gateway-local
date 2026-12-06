@@ -87,6 +87,11 @@
           <button class="btn btn-outline-danger w-100 btn-sm">{{ i.icon('x', 15) }} Falhar</button></form>
         <form method="post" action="/dashboard/charges/{{ charge.id }}/cancel">
           <button class="btn btn-outline-secondary w-100 btn-sm">{{ i.icon('ban', 15) }} Cancelar</button></form>
+      {% elseif charge.status == 'authorized_pending_capture' %}
+        <form class="mb-1" method="post" action="/dashboard/charges/{{ charge.id }}/capture">
+          <button class="btn btn-primary w-100 btn-sm">{{ i.icon('check', 15) }} Capturar</button></form>
+        <form method="post" action="/dashboard/charges/{{ charge.id }}/cancel">
+          <button class="btn btn-outline-secondary w-100 btn-sm">{{ i.icon('ban', 15) }} Cancelar</button></form>
       {% elseif charge.status == 'paid' %}
         <form method="post" action="/dashboard/charges/{{ charge.id }}/refund">
           <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button></form>

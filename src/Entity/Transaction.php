@@ -18,6 +18,7 @@ class Transaction
 
     public const STATUS_CAPTURED = 'captured';
     public const STATUS_PENDING_PAYMENT = 'pending_payment';
+    public const STATUS_AUTHORIZED_PENDING_CAPTURE = 'authorized_pending_capture';
     public const STATUS_FAILED = 'failed';
     public const STATUS_CANCELED = 'canceled';
     public const STATUS_REFUNDED = 'refunded';

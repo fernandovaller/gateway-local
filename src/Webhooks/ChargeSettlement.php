@@ -95,4 +95,41 @@ class ChargeSettlement
 
         return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
     }
+
+    /**
+     * Captures an authorized (auth_only) charge: charge -> 'paid',
+     * transaction -> 'captured', order settles accordingly.
+     *
+     * @return array{charge: ?string, order: ?string}
+     */
+    public function capture(Charge $charge): array
+    {
+        if ($charge->getStatus() !== Charge::STATUS_AUTHORIZED_PENDING_CAPTURE) {
+            return ['charge' => null, 'order' => null];
+        }
+
+        $order = $charge->getOrder();
+        $orderWasPaid = $order->getStatus() === Order::STATUS_PAID;
+
+        $transaction = $charge->getLastTransaction();
+        $transaction?->setStatus(Transaction::STATUS_CAPTURED);
+        $transaction?->setAcquirerReturnCode('0000');
+        $transaction?->setAcquirerMessage('Captured (simulated)');
+        $transaction?->setGatewayResponse(['code' => '0000', 'message' => 'Captured']);
+
+        $charge->setStatus(Charge::STATUS_PAID);
+        $charge->setPaidAmount($charge->getAmount());
+
+        $orderStatus = OrderStatusSync::sync($order);
+        $this->em->flush();
+
+        $this->webhooks->dispatch(WebhookEvents::CHARGE_PAID, $charge);
+        if ($orderStatus === Order::STATUS_PAID && !$orderWasPaid) {
+            $this->webhooks->dispatch(WebhookEvents::ORDER_PAID, $order);
+        }
+
+        $this->logger?->info('Charge captured', ['charge' => $charge->getId()]);
+
+        return ['charge' => $charge->getStatus(), 'order' => $orderStatus];
+    }
 }

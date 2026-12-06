@@ -59,9 +59,9 @@ class ChargeController
     }
 
     /**
-     * Real gateway semantics: DELETE /charges/{id} cancels a pending charge
-     * or refunds a paid one (credit card synchronous, pix/boleto async into
-     * 'processing' with a pending_refund transaction).
+     * Real gateway semantics: DELETE /charges/{id} cancels a pending/authorized
+     * charge or refunds a paid one (credit card synchronous, pix/boleto async
+     * into 'processing' with a pending_refund transaction).
      */
     #[Route('/core/v5/charges/{chargeId}', name: 'api_charges_delete', methods: ['DELETE'])]
     public function delete(string $chargeId, Request $request): JsonResponse
@@ -87,7 +87,7 @@ class ChargeController
 
         // Real gateway semantics per payment method and status.
         match ($charge->getStatus()) {
-            Charge::STATUS_PENDING => $this->cancellation->cancelPending($charge, $reason),
+            Charge::STATUS_PENDING, Charge::STATUS_AUTHORIZED_PENDING_CAPTURE => $this->cancellation->cancelPending($charge, $reason),
             Charge::STATUS_PAID => $this->cancellation->refund($charge, $reason),
             Charge::STATUS_PROCESSING => $this->cancellation->completeRefund($charge),
             default => throw new GatewayException(
@@ -95,6 +95,39 @@ class ChargeController
                 400,
             ),
         };
+
+        return new JsonResponse(PayloadBuilder::charge($charge));
+    }
+
+    /**
+     * Captures an authorized (auth_only) charge, per the official reference:
+     * charge -> 'paid', last_transaction -> 'captured'.
+     */
+    #[Route('/core/v5/charges/{chargeId}/capture', name: 'api_charges_capture', methods: ['POST'])]
+    public function capture(string $chargeId, Request $request): JsonResponse
+    {
+        $charge = $this->charges->find($chargeId);
+        if ($charge === null) {
+            throw new GatewayException(\sprintf('charge not found: %s', $chargeId), 404);
+        }
+
+        if ($request->getContent() !== '') {
+            $body = JsonBody::parse($request);
+            if (isset($body['amount']) && (!is_int($body['amount']) || $body['amount'] <= 0)) {
+                throw new GatewayException('amount must be a positive integer', 400);
+            }
+            if (isset($body['amount']) && $body['amount'] !== $charge->getAmount()) {
+                throw new GatewayException('partial capture is not simulated (amount must equal the charge total for now)', 400);
+            }
+        }
+
+        $result = $this->settlement->capture($charge);
+        if ($result['charge'] === null) {
+            throw new GatewayException(
+                \sprintf('charge %s cannot be captured from status "%s" (allowed from authorized_pending_capture)', $chargeId, $charge->getStatus()),
+                400,
+            );
+        }
 
         return new JsonResponse(PayloadBuilder::charge($charge));
     }

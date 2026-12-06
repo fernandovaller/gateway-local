@@ -3,7 +3,7 @@
 {% macro status_badge(status) %}
   {% set cls = {
     'paid': 'bg-green-lt', 'captured': 'bg-green-lt', 'delivered': 'bg-green-lt', 'refunded': 'bg-green-lt',
-    'pending': 'bg-yellow-lt', 'pending_payment': 'bg-yellow-lt', 'open': 'bg-yellow-lt', 'processing': 'bg-azure-lt', 'pending_refund': 'bg-orange-lt',
+    'pending': 'bg-yellow-lt', 'pending_payment': 'bg-yellow-lt', 'open': 'bg-yellow-lt', 'processing': 'bg-azure-lt', 'pending_refund': 'bg-orange-lt', 'authorized_pending_capture': 'bg-azure-lt',
     'failed': 'bg-red-lt', 'payment_failed': 'bg-red-lt',
     'canceled': 'bg-secondary-lt', 'voided': 'bg-secondary-lt',
   } %}
@@ -11,6 +11,7 @@
     'payment_failed': 'falhou', 'pending_payment': 'pend. pgto', 'pending_refund': 'estorno pend.',
     'open': 'aberto', 'paid': 'pago', 'processing': 'processando', 'canceled': 'cancelado',
     'failed': 'falhou', 'pending': 'pendente', 'captured': 'capturado', 'refunded': 'estornado',
+    'authorized_pending_capture': 'pend. captura',
   } %}
   <span class="badge {{ cls[status]|default('bg-secondary-lt') }}">{{ txt[status]|default(status) }}</span>
 {% endmacro %}

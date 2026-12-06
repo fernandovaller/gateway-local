@@ -44,7 +44,7 @@ class ChargeCancellation
      */
     public function cancelPending(Charge $charge, ?string $reason = null): array
     {
-        $this->assertMutable($charge, [Charge::STATUS_PENDING]);
+        $this->assertMutable($charge, [Charge::STATUS_PENDING, Charge::STATUS_AUTHORIZED_PENDING_CAPTURE]);
         $order = $charge->getOrder();
         $orderWasCanceled = $order->getStatus() === Order::STATUS_CANCELED;
 

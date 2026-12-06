@@ -37,7 +37,7 @@ final class OrderStatusSync
             if ($order->getPaidAt() === null) {
                 $order->setPaidAt(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
             }
-        } elseif ($counts[Charge::STATUS_PENDING] + $counts[Charge::STATUS_PROCESSING] > 0) {
+        } elseif ($counts[Charge::STATUS_PENDING] + $counts[Charge::STATUS_PROCESSING] + ($counts[Charge::STATUS_AUTHORIZED_PENDING_CAPTURE] ?? 0) > 0) {
             $order->setStatus(Order::STATUS_PENDING);
         } elseif ($counts[Charge::STATUS_FAILED] > 0) {
             $order->setStatus(Order::STATUS_FAILED);

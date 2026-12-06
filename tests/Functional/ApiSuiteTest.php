@@ -401,6 +401,64 @@ class ApiSuiteTest extends WebTestCase
         self::assertLessThanOrEqual(2, count($list['data']));
     }
 
+    public function testAuthOnlyRequiresCapture(): void
+    {
+        // auth_only order authorizes without capturing
+        [$status, $o] = $this->api('POST', '/core/v5/orders', null, self::KEY, [
+            'items' => [['code' => 'cap', 'amount' => 2200]],
+            'customer' => ['name' => 'Capture Tester'],
+            'payments' => [['payment_method' => 'credit_card', 'credit_card' => [
+                'operation_type' => 'auth_only',
+                'card' => ['number' => self::APPROVED_CARD, 'holder_name' => 'CI MATRIX', 'exp_month' => 12, 'exp_year' => 2030],
+            ]]],
+        ]);
+        self::assertSame(200, $status, json_encode($o ?? null));
+
+        self::assertSame('authorized_pending_capture', $o['charges'][0]['status']);
+        self::assertSame('authorized_pending_capture', $o['charges'][0]['last_transaction']['status']);
+        self::assertTrue($o['charges'][0]['last_transaction']['success']);
+        self::assertNotSame('paid', $o['status']);
+        self::assertSame(0, $o['paid_amount']);
+
+        $chargeId = $o['charges'][0]['id'];
+        $orderId = $o['id'];
+
+        // refund from authorized state is not allowed
+        [$status, $b] = $this->api('DELETE', '/core/v5/charges/'.$chargeId, null, self::KEY, ['reason' => '4000']);
+        self::assertSame(200, $status, json_encode($b ?? null)); // cancel (void) is allowed
+        [, $o2] = $this->api('GET', '/core/v5/orders/'.$orderId);
+        self::assertSame('canceled', $o2['status']);
+
+        // new auth_only order -> capture -> paid/captured
+        [, $o3] = $this->api('POST', '/core/v5/orders', null, self::KEY, [
+            'items' => [['code' => 'cap2', 'amount' => 3300]],
+            'customer' => ['name' => 'Capture Tester'],
+            'payments' => [['payment_method' => 'credit_card', 'credit_card' => [
+                'operation_type' => 'auth_only',
+                'card' => ['number' => self::APPROVED_CARD, 'holder_name' => 'CI MATRIX', 'exp_month' => 12, 'exp_year' => 2030],
+            ]]],
+        ]);
+        $chId = $o3['charges'][0]['id'];
+
+        // capture requires valid amount
+        [$status] = $this->api('POST', '/core/v5/charges/'.$chId.'/capture', null, self::KEY, ['amount' => 1]);
+        self::assertSame(400, $status);
+
+        [$status, $c] = $this->api('POST', '/core/v5/charges/'.$chId.'/capture');
+        self::assertSame(200, $status, json_encode($c ?? null));
+        self::assertSame('paid', $c['status']);
+        self::assertSame('captured', $c['last_transaction']['status']);
+        self::assertSame('0000', $c['last_transaction']['acquirer_return_code']);
+        self::assertSame(3300, $c['paid_amount']);
+
+        [, $o4] = $this->api('GET', '/core/v5/orders/'.$o3['id']);
+        self::assertSame('paid', $o4['status']);
+
+        // double capture is rejected
+        [$status] = $this->api('POST', '/core/v5/charges/'.$chId.'/capture');
+        self::assertSame(400, $status);
+    }
+
     // ---- helpers ----
 
     /**
