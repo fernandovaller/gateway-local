@@ -12,7 +12,10 @@ use App\Entity\OrderItem;
 use App\Entity\Transaction;
 use App\Repository\CardRepository;
 use App\Repository\CustomerRepository;
+use App\Webhooks\WebhookDispatcher;
+use App\Webhooks\WebhookEvents;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Validates a POST /orders body, runs the credit card simulator and
@@ -27,6 +30,8 @@ class CreateOrderHandler
         private CustomerRepository $customers,
         private CardRepository $cards,
         private CardSimulator $simulator,
+        private WebhookDispatcher $webhooks,
+        private RequestStack $requests,
     ) {
     }
 
@@ -47,10 +52,8 @@ class CreateOrderHandler
             $method = (string) ($payment['payment_method'] ?? '');
             match ($method) {
                 'credit_card' => $this->processCreditCard($order, $payment, $index),
-                Transaction::TYPE_PIX, Transaction::TYPE_BOLETO => throw new GatewayException(
-                    \sprintf('payment_method "%s" is not simulated yet (planned for M2)', $method),
-                    400,
-                ),
+                Transaction::TYPE_PIX => $this->processPix($order, $payment, $index),
+                Transaction::TYPE_BOLETO => $this->processBoleto($order, $payment, $index),
                 default => throw new GatewayException(
                     \sprintf("payments[$index].payment_method is invalid: \"%s\"", $method),
                     400,
@@ -58,12 +61,35 @@ class CreateOrderHandler
             };
         }
 
-        $this->syncOrderStatus($order);
+        OrderStatusSync::sync($order);
 
         $this->em->persist($order);
         $this->em->flush();
 
+        $this->emitCreationEvents($order);
+
         return $order;
+    }
+
+    private function emitCreationEvents(Order $order): void
+    {
+        $this->webhooks->dispatch(WebhookEvents::ORDER_CREATED, $order);
+
+        foreach ($order->getCharges() as $charge) {
+            $this->webhooks->dispatch(WebhookEvents::CHARGE_CREATED, $charge);
+
+            match ($charge->getStatus()) {
+                Charge::STATUS_PAID => $this->webhooks->dispatch(WebhookEvents::CHARGE_PAID, $charge),
+                Charge::STATUS_FAILED => $this->webhooks->dispatch(WebhookEvents::CHARGE_PAYMENT_FAILED, $charge),
+                default => $this->webhooks->dispatch(WebhookEvents::CHARGE_PENDING, $charge),
+            };
+        }
+
+        match ($order->getStatus()) {
+            Order::STATUS_PAID => $this->webhooks->dispatch(WebhookEvents::ORDER_PAID, $order),
+            Order::STATUS_FAILED => $this->webhooks->dispatch(WebhookEvents::ORDER_PAYMENT_FAILED, $order),
+            default => null,
+        };
     }
 
     private function buildOrder(array $body): Order
@@ -190,6 +216,133 @@ class CreateOrderHandler
         return $customer;
     }
 
+    /**
+     * Charge amount: payments.amount override or full order amount.
+     */
+    private function chargeAmount(Order $order, array $payment, int $index): int
+    {
+        if (!isset($payment['amount'])) {
+            return $order->getAmount();
+        }
+
+        if (!is_int($payment['amount']) || $payment['amount'] <= 0) {
+            throw new GatewayException(\sprintf("payments[$index].amount must be a positive integer"), 400);
+        }
+
+        return $payment['amount'];
+    }
+
+    private function processPix(Order $order, array $payment, int $index): void
+    {
+        $amount = $this->chargeAmount($order, $payment, $index);
+
+        $pix = $payment['pix'] ?? [];
+        if (!is_array($pix)) {
+            throw new GatewayException(\sprintf("payments[$index].pix must be an object"), 400);
+        }
+
+        $expiresIn = 300;
+        if (isset($pix['expires_in']) && isset($pix['expires_at'])) {
+            throw new GatewayException('pix.expires_at and pix.expires_in are mutually exclusive', 400);
+        }
+
+        if (isset($pix['expires_in'])) {
+            if (!is_int($pix['expires_in']) || $pix['expires_in'] <= 0) {
+                throw new GatewayException('pix.expires_in must be a positive integer (seconds)', 400);
+            }
+            $expiresIn = $pix['expires_in'];
+        } elseif (isset($pix['expires_at'])) {
+            try {
+                $expiresAt = new \DateTimeImmutable($pix['expires_at']);
+            } catch (\Exception) {
+                throw new GatewayException('pix.expires_at must be an ISO 8601 date', 400);
+            }
+            $expiresIn = max(30, $expiresAt->getTimestamp() - time());
+        }
+
+        $additionalInformation = null;
+        if (isset($pix['additional_information']) && is_array($pix['additional_information'])) {
+            $additionalInformation = array_values(array_map(
+                static fn ($item) => is_array($item)
+                    ? ['name' => (string) ($item['name'] ?? ''), 'value' => (string) ($item['value'] ?? '')]
+                    : ['name' => '', 'value' => (string) $item],
+                $pix['additional_information'],
+            ));
+        }
+
+        $charge = new Charge(IdGenerator::chargeId());
+        $charge->setPaymentMethod(Transaction::TYPE_PIX);
+        $charge->setAmount($amount);
+        $charge->setStatus(Charge::STATUS_PENDING);
+
+        $transaction = new Transaction(IdGenerator::transactionId());
+        $transaction->setTransactionType(Transaction::TYPE_PIX);
+        $transaction->setAmount($amount);
+        $transaction->setStatus(Transaction::STATUS_PENDING_PAYMENT);
+        $transaction->setSuccess(false);
+        $transaction->setQrCode(PixQrCode::payload($charge->getId(), $amount));
+        $transaction->setQrCodeUrl($this->requestHost().'/core/v5/pix/qr-codes/'.$transaction->getId().'.png');
+        $transaction->setExpiresIn($expiresIn);
+        $transaction->setAdditionalInformation($additionalInformation);
+
+        $charge->addTransaction($transaction);
+        $order->addCharge($charge);
+    }
+
+    private function processBoleto(Order $order, array $payment, int $index): void
+    {
+        $amount = $this->chargeAmount($order, $payment, $index);
+
+        $boleto = $payment['boleto'] ?? [];
+        if (!is_array($boleto)) {
+            throw new GatewayException(\sprintf("payments[$index].boleto must be an object"), 400);
+        }
+
+        $bank = BoletoLine::validBank(isset($boleto['bank']) ? (string) $boleto['bank'] : null);
+        if ($bank === null) {
+            throw new GatewayException(
+                'boleto.bank must be one of: '.implode(', ', ['001', '033', '237', '341', '745', '104']),
+                400,
+            );
+        }
+
+        $dueAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'))->modify('+7 days');
+        if (isset($boleto['due_at'])) {
+            try {
+                $dueAt = new \DateTimeImmutable($boleto['due_at']);
+            } catch (\Exception) {
+                throw new GatewayException('boleto.due_at must be an ISO 8601 date', 400);
+            }
+        }
+
+        $charge = new Charge(IdGenerator::chargeId());
+        $charge->setPaymentMethod(Transaction::TYPE_BOLETO);
+        $charge->setAmount($amount);
+        $charge->setStatus(Charge::STATUS_PENDING);
+
+        $transaction = new Transaction(IdGenerator::transactionId());
+        $transaction->setTransactionType(Transaction::TYPE_BOLETO);
+        $transaction->setAmount($amount);
+        $transaction->setStatus(Transaction::STATUS_PENDING_PAYMENT);
+        $transaction->setSuccess(false);
+        $transaction->setLine(BoletoLine::digitableLine($bank));
+        $transaction->setUrl($this->requestHost().'/core/v5/boleto/charges/'.$charge->getId());
+        $transaction->setDueAt($dueAt);
+        if (isset($boleto['instructions']) && is_scalar($boleto['instructions'])) {
+            $transaction->setInstructions((string) $boleto['instructions']);
+        }
+
+        $charge->addTransaction($transaction);
+        $order->addCharge($charge);
+    }
+
+    private function requestHost(): string
+    {
+        $request = $this->requests->getCurrentRequest();
+
+        return $request?->getSchemeAndHttpHost() ?? 'http://127.0.0.1:8087';
+    }
+
     private function processCreditCard(Order $order, array $payment, int $index): void
     {
         $creditCard = $payment['credit_card'] ?? null;
@@ -215,13 +368,7 @@ class CreateOrderHandler
             $statementDescriptor = mb_substr($creditCard['statement_descriptor'], 0, 22);
         }
 
-        $amount = $order->getAmount();
-        if (isset($payment['amount'])) {
-            if (!is_int($payment['amount']) || $payment['amount'] <= 0) {
-                throw new GatewayException('payments.amount must be a positive integer', 400);
-            }
-            $amount = $payment['amount'];
-        }
+        $amount = $this->chargeAmount($order, $payment, $index);
 
         $cardData = $this->resolveCardData($creditCard, $index);
 
@@ -396,30 +543,6 @@ class CreateOrderHandler
         $card->setBillingAddress($cardData['billing_address']);
 
         return $card;
-    }
-
-    private function syncOrderStatus(Order $order): void
-    {
-        $paidChargesTotal = 0;
-        $failedCharges = 0;
-
-        foreach ($order->getCharges() as $charge) {
-            $paidChargesTotal += $charge->getPaidAmount();
-            if ($charge->getStatus() === Charge::STATUS_FAILED) {
-                $failedCharges++;
-            }
-        }
-
-        $order->setPaidAmount($paidChargesTotal);
-
-        if ($paidChargesTotal >= $order->getAmount() && $order->getAmount() > 0) {
-            $order->setStatus(Order::STATUS_PAID);
-            $order->setPaidAt(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
-        } elseif ($failedCharges === $order->getCharges()->count() && $order->getCharges()->count() > 0) {
-            $order->setStatus(Order::STATUS_FAILED);
-        } else {
-            $order->setStatus(Order::STATUS_PENDING);
-        }
     }
 
     private static function bodyArray(array $body, string $field): array
