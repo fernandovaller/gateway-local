@@ -1,77 +1,97 @@
 {% extends 'base.html.twig' %}
-{% from 'dashboard/orders.html.twig' import badge %}
+{% import '_icons.html.twig' as i %}
+{% from 'dashboard/_macros.html.twig' import status_badge, money, when %}
+{% block page_title %}Pedido <code>{{ order.id }}</code> {{ status_badge(order.status) }}{% endblock %}
 {% block title %}Pedido {{ order.id }}{% endblock %}
 
 {% block body %}
-<h1>Pedido <code>{{ order.id }}</code> {{ badge(order.status) }}</h1>
-
-<div class="card grid2">
-  <dl class="kv">
-    <dt>Código</dt><dd><code>{{ order.code ?? '—' }}</code></dd>
-    <dt>Total</dt><dd>R$ {{ (order.amount/100)|number_format(2, ',', '.') }} · pago R$ {{ (order.paidAmount/100)|number_format(2, ',', '.') }}</dd>
-    <dt>Cliente</dt>
-    <dd>{% if order.customer %}<a href="/dashboard/customers/{{ order.customer.id }}">{{ order.customer.name }}</a>{% else %}—{% endif %}</dd>
-    <dt>Itens</dt>
-    <dd>
-      {% for item in order.items %}
-        <div>{{ item.quantity }}× {{ item.description ?? item.code }} — R$ {{ (item.amount/100)|number_format(2, ',', '.') }}</div>
-      {% endfor %}
-    </dd>
-    <dt>Criado (UTC)</dt><dd class="muted">{{ order.createdAt|date('d/m/Y H:i:s') }}</dd>
-  </dl>
-  <dl class="kv">
-    <dt>Webhook</dt><dd class="muted">eventos entregues via <code>gateway:worker</code></dd>
-    <dt>Simulação (cartões)</dt><dd class="mono">…0002 aprova · …9995 sem saldo · …0010 antifraude · cvv 100 antifraude</dd>
-    <dt>Metadata</dt><dd class="mono">{{ order.metadata|json_encode|default('null') }}</dd>
-  </dl>
+<div class="row row-cards">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        <dl class="mb-0">
+          <div class="row dt-nowrap pt-1"><dt class="col-4">Código</dt><dd class="col-8 mb-0"><code>{{ order.code ?? '—' }}</code></dd></div>
+          <div class="row dt-nowrap pt-1"><dt class="col-4">Total</dt><dd class="col-8 mb-0">{{ money(order.amount) }} · pago {{ money(order.paidAmount) }}</dd></div>
+          <div class="row dt-nowrap pt-1">
+            <dt class="col-4">Cliente</dt>
+            <dd class="col-8 mb-0">{% if order.customer %}<a href="/dashboard/customers/{{ order.customer.id }}">{{ order.customer.name }}</a>{% else %}—{% endif %}</dd>
+          </div>
+          <div class="row dt-nowrap pt-1">
+            <dt class="col-4">Itens</dt>
+            <dd class="col-8 mb-0">
+              {% for item in order.items %}
+                <div>{{ item.quantity }}× {{ item.description ?? item.code }} — {{ money(item.amount) }}</div>
+              {% endfor %}
+            </dd>
+          </div>
+          <div class="row dt-nowrap pt-1"><dt class="col-4">Criado (UTC)</dt><dd class="col-8 mb-0">{{ when(order.createdAt) }}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        <dl class="mb-0">
+          <div class="row dt-nowrap pt-1"><dt class="col-5">Metadata</dt><dd class="col-7 mb-0"><code class="fs-7">{{ order.metadata|json_encode }}</code></dd></div>
+          <div class="row dt-nowrap pt-1"><dt class="col-5">Simulação (cartões)</dt><dd class="col-7 mb-0"><code class="fs-7">…0002 aprova · …9995 sem saldo · …0010 antifraude · cvv 100 antifraude</code></dd></div>
+          <div class="row dt-nowrap pt-1"><dt class="col-5">Webhooks</dt><dd class="col-7 mb-0 text-secondary">eventos entregues via <code>gateway:worker</code> — log na aba Webhooks</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
 </div>
 
-<h2>Cobranças</h2>
+<div class="page-title mt-4 mb-2">Cobranças</div>
 {% for charge in order.charges %}
-<div class="card">
-  <table style="border:0">
-    <tr>
-      <th style="width:26%">Cobrança <code>{{ charge.id }}</code></th>
-      <th>Método</th><th>Valor</th><th>Estornado</th><th>Última transação</th><th>Ações</th>
-    </tr>
-    <tr>
-      <td>{{ badge(charge.status) }}</td>
-      <td>{{ charge.paymentMethod }}</td>
-      <td>R$ {{ (charge.amount/100)|number_format(2, ',', '.') }}</td>
-      <td>R$ {{ (charge.canceledAmount/100)|number_format(2, ',', '.') }}</td>
-      <td>
-        {% if charge.lastTransaction %}
-          <code>{{ charge.lastTransaction.id[:13] }}</code> {{ badge(charge.lastTransaction.status) }}
-          {% if charge.lastTransaction.qrCode %}
-            <div>Autorização: QR <a href="{{ charge.lastTransaction.qrCodeUrl }}">PNG</a> ·
-              <span class="muted">copia-e-cola:</span>
-              <code style="word-break:break-all">{{ charge.lastTransaction.qrCode[:42] }}…</code>
+<div class="card mb-2">
+  <div class="card-body row align-items-start">
+    <div class="col-md-4">
+      <div class="mb-1">{{ status_badge(charge.status) }}</div>
+      <div><code>{{ charge.id }}</code></div>
+      <div class="text-secondary">{{ charge.paymentMethod }} · {{ money(charge.amount) }}
+        {% if charge.canceledAmount > 0 %} · estornado {{ money(charge.canceledAmount) }}{% endif %}
+      </div>
+    </div>
+    <div class="col-md-5">
+      {% if charge.lastTransaction %}
+        <div class="mb-1"><span class="text-secondary">Última transação:</span> <code>{{ charge.lastTransaction.id[:13] }}</code> {{ status_badge(charge.lastTransaction.status) }}</div>
+        {% if charge.lastTransaction.qrCode %}
+          <div class="d-flex gap-2 align-items-center py-2">
+            <img src="{{ charge.lastTransaction.qrCodeUrl }}" alt="QR Pix" width="110" class="qr-preview">
+            <div class="fs-7">
+              <div><strong>Autorização Pix</strong></div>
+              <div class="text-secondary">copia-e-cola</div>
+              <code class="text-break">{{ charge.lastTransaction.qrCode }}</code>
+              {% if charge.lastTransaction.expiresIn %}<div class="text-secondary mt-1">expires_in: {{ charge.lastTransaction.expiresIn }}s</div>{% endif %}
             </div>
-            <div><img src="{{ charge.lastTransaction.qrCodeUrl }}" alt="QR Pix" width="96" style="border:6px solid #fff; box-shadow:0 0 0 1px var(--line); border-radius:6px"></div>
-          {% endif %}
-          {% if charge.lastTransaction.line %}
-            <div class="mono" style="word-break:break-all">linha: {{ charge.lastTransaction.line }}</div>
-            <div><a href="{{ charge.lastTransaction.url }}">documento do boleto</a></div>
-          {% endif %}
-        {% else %}—{% endif %}
-      </td>
-      <td>
-        {% if charge.status == 'pending' %}
-          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/pay"><button class="tiny primary">Pagar</button></form>
-          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/fail"><button class="tiny danger">Falhar</button></form>
-          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/cancel"><button class="tiny">Cancelar</button></form>
-        {% elseif charge.status == 'paid' %}
-          <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/refund"><button class="tiny danger">Estornar</button></form>
-        {% elseif charge.status == 'processing' %}
-          {% if charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
-            <form class="inline" method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund"><button class="tiny">Concluir estorno</button></form>
-          {% endif %}
-        {% else %}
-          <span class="muted">terminal</span>
+          </div>
         {% endif %}
-      </td>
-    </tr>
-  </table>
+        {% if charge.lastTransaction.line %}
+          <div><span class="text-secondary">Linha digitável:</span> <code class="text-break">{{ charge.lastTransaction.line }}</code></div>
+          <div class="text-secondary mt-1">vencimento {{ when(charge.lastTransaction.dueAt) }} · <a href="{{ charge.lastTransaction.url }}" target="_blank">documento {{ i.icon('external-link', 13) }}</a></div>
+        {% endif %}
+      {% else %}—{% endif %}
+    </div>
+    <div class="col-md-3">
+      {% if charge.status == 'pending' %}
+        <form class="mb-1" method="post" action="/dashboard/charges/{{ charge.id }}/pay">
+          <button class="btn btn-success w-100 btn-sm">{{ i.icon('check', 15) }} Pagar</button></form>
+        <form class="mb-1" method="post" action="/dashboard/charges/{{ charge.id }}/fail">
+          <button class="btn btn-outline-danger w-100 btn-sm">Falhar</button></form>
+        <form method="post" action="/dashboard/charges/{{ charge.id }}/cancel">
+          <button class="btn btn-outline-secondary w-100 btn-sm">{{ i.icon('ban', 15) }} Cancelar</button></form>
+      {% elseif charge.status == 'paid' %}
+        <form method="post" action="/dashboard/charges/{{ charge.id }}/refund">
+          <button class="btn btn-outline-warning w-100 btn-sm">{{ i.icon('arrow-back-up', 15) }} Estornar</button></form>
+      {% elseif charge.status == 'processing' and charge.lastTransaction and charge.lastTransaction.status == 'pending_refund' %}
+        <form method="post" action="/dashboard/charges/{{ charge.id }}/complete-refund">
+          <button class="btn btn-primary w-100 btn-sm">Concluir estorno</button></form>
+      {% else %}
+        <span class="text-secondary">estado terminal</span>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endfor %}
 {% endblock %}

@@ -211,6 +211,8 @@ Stack: Symfony 8 + Doctrine ORM + SQLite + Twig. Estrutura:
 `src/Api` (camada HTTP compatível v5, handler e simuladores),
 `src/Webhooks` (dispatcher/entrega/assinatura/ciclo),
 `src/Controller/Dashboard` (painel), `bin/dev` (utilitários).
+O painel usa [Tabler](https://tabler.io) v1.4 (MIT) self-hosted em
+`public/assets/tabler/` — funciona offline, sem CDN/build step.
 Spec original do projeto em [SPEC.md](SPEC.md).
 
 ```bash

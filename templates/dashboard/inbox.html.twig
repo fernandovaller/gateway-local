@@ -1,33 +1,35 @@
 {% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import when %}
+{% block page_title %}Inbox{% endblock %}
 {% block title %}Inbox de debug{% endblock %}
 {% block body %}
-<h1>Inbox
-  <form class="inline" method="post" action="/dashboard/inbox/clear" style="vertical-align:middle">
-    <button class="tiny danger">limpar tudo</button>
-  </form>
-</h1>
-<p class="muted">Capture payloads enviando para <code>POST /core/inbox/&lt;qualquer-nome&gt;</code> — útil para inspecionar e verificar assinaturas sem subir um servidor próprio.</p>
+<div class="mb-3 d-flex align-items-center gap-2">
+  <span class="text-secondary">Capture payloads em</span> <code>POST /core/inbox/&lt;qualquer-nome&gt;</code>
+  <form class="ms-auto" method="post" action="/dashboard/inbox/clear"><button class="btn btn-sm btn-outline-danger">limpar tudo</button></form>
+</div>
 
 {% for entry in entries %}
 {% set m = entry.message %}
-<div class="card">
-  <div>
-    <span class="mono">{{ m.path }}</span> ·
-    <span class="muted">{{ m.receivedAt|date('d/m H:i:s') }}</span> ·
-    {% if m.verified is null %}
-      <span class="badge b-gray">sem assinatura</span>
-    {% elseif m.verified %}
-      <span class="badge b-ok">assinatura válida</span>
-    {% else %}
-      <span class="badge b-err">assinatura inválida</span>
-    {% endif %}
+<div class="card mb-2">
+  <div class="card-body">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <code>{{ m.path }}</code>
+      <span class="text-secondary fs-7">{{ m.receivedAt|date('d/m H:i:s') }}</span>
+      {% if m.verified is null %}
+        <span class="badge bg-secondary-lt">sem assinatura</span>
+      {% elseif m.verified %}
+        <span class="badge bg-green-lt">assinatura válida</span>
+      {% else %}
+        <span class="badge bg-red-lt">assinatura inválida</span>
+      {% endif %}
+      {% if entry.type %}
+        <span class="ms-auto"><code>{{ entry.type }}</code>{% if entry['entity_id'] %} · <span class="text-secondary">{{ entry['entity_id'] }}</span>{% endif %}</span>
+      {% endif %}
+    </div>
+    <pre class="raw-body">{{ m.body }}</pre>
   </div>
-  {% if entry.type %}
-    <div>tipo: <code>{{ entry.type }}</code>{% if entry['entity_id'] %} · <code>{{ entry['entity_id'] }}</code>{% endif %}</div>
-  {% endif %}
-  <pre class="mono" style="font-size:.8rem; white-space:pre-wrap; background:#fbfbfc; border:1px solid var(--line); border-radius:8px; padding:.6rem; margin:.5rem 0 0">{{ m.body }}</pre>
 </div>
 {% else %}
-<p class="muted">Inbox vazio.</p>
+<div class="card text-secondary">Inbox vazio.</div>
 {% endfor %}
 {% endblock %}

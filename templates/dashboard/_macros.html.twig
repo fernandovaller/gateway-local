@@ -1,0 +1,28 @@
+{# Shared dashboard macros #}
+
+{% macro status_badge(status) %}
+  {% set cls = {
+    'paid': 'bg-green-lt', 'captured': 'bg-green-lt', 'delivered': 'bg-green-lt', 'refunded': 'bg-green-lt',
+    'pending': 'bg-yellow-lt', 'pending_payment': 'bg-yellow-lt', 'open': 'bg-yellow-lt', 'processing': 'bg-azure-lt', 'pending_refund': 'bg-orange-lt',
+    'failed': 'bg-red-lt', 'payment_failed': 'bg-red-lt',
+    'canceled': 'bg-secondary-lt', 'voided': 'bg-secondary-lt',
+  } %}
+  {% set txt = {
+    'payment_failed': 'falhou', 'pending_payment': 'pend. pgto', 'pending_refund': 'estorno pend.',
+    'open': 'aberto', 'paid': 'pago', 'processing': 'processando', 'canceled': 'cancelado',
+    'failed': 'falhou', 'pending': 'pendente', 'captured': 'capturado', 'refunded': 'estornado',
+  } %}
+  <span class="badge {{ cls[status]|default('bg-secondary-lt') }}">{{ txt[status]|default(status) }}</span>
+{% endmacro %}
+
+{% macro money(cents) %}
+  R$ {{ (cents/100)|number_format(2, ',', '.') }}
+{% endmacro %}
+
+{% macro when(datetime) %}
+  <span class="text-muted">{{ datetime ? datetime|date('d/m H:i:s') : '—' }}</span>
+{% endmacro %}
+
+{% macro id_code(value) %}
+  <code>{{ value }}</code>
+{% endmacro %}

@@ -1,77 +1,101 @@
+{% import '_icons.html.twig' as i %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}gateway-local{% endblock %} — Pagar.me v5 simulator</title>
+<title>{% block title %}{{ block('page_title')|default('gateway-local') }}{% endblock %} — gateway-local</title>
+<link rel="stylesheet" href="/assets/tabler/tabler.min.css">
 <style>
-:root {
-  --bg: #f6f7f9; --card: #fff; --ink: #1c2430; --muted: #66707e;
-  --line: #e3e6ea; --accent: #1a4ff5; --accent-ink: #fff;
-  --ok: #0d8050; --ok-bg: #e2f6ec; --warn: #906600; --warn-bg: #fdf3d9;
-  --err: #b3261e; --err-bg: #fde7e5; --gray-bg: #eceff3; --gray-ink: #5b6472;
-}
-* { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
-header.top { background: var(--card); border-bottom: 1px solid var(--line); padding: .6rem 1.2rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-header.top .brand { font-weight: 700; letter-spacing: -.01em; }
-header.top .brand small { color: var(--muted); font-weight: 400; }
-nav.tabs { display: flex; gap: .35rem; flex-wrap: wrap; }
-nav.tabs a { text-decoration: none; color: var(--ink); padding: .32rem .7rem; border-radius: 8px; }
-nav.tabs a:hover { background: var(--gray-bg); }
-nav.tabs a.on { background: var(--accent); color: var(--accent-ink); }
-main { max-width: 1100px; margin: 1.2rem auto 3rem; padding: 0 1.2rem; }
-h1 { font-size: 1.25rem; margin: .2rem 0 1rem; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { background: #fbfbfc; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-tr:last-child td { border-bottom: 0; }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
-.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 600; }
-.b-ok { background: var(--ok-bg); color: var(--ok); }
-.b-warn { background: var(--warn-bg); color: var(--warn); }
-.b-err { background: var(--err-bg); color: var(--err); }
-.b-gray { background: var(--gray-bg); color: var(--gray-ink); }
-button, .btn { font: inherit; padding: .38rem .8rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; color: var(--ink); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.danger:hover, .btn.danger:hover { border-color: var(--err); color: var(--err); }
-button.tiny { padding: .18rem .55rem; font-size: .8rem; }
-.flash { padding: .6rem .9rem; border-radius: 10px; margin-bottom: .8rem; border: 1px solid var(--line); }
-.flash.success { background: var(--ok-bg); color: var(--ok); }
-.flash.warning { background: var(--warn-bg); color: var(--warn); }
-.flash.error { background: var(--err-bg); color: var(--err); }
-form.inline { display: inline; }
-label { display: block; font-size: .8rem; color: var(--muted); margin: .5rem 0 .15rem; }
-input[type=text], input[type=url], select { font: inherit; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 8px; width: 100%; max-width: 460px; background: var(--card); }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.muted { color: var(--muted); }
-.kv dt { font-weight: 600; margin-top: .6rem; }
-.kv dd { margin: 0; }
-footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1rem; }
+  .qr-preview { border: 4px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); border-radius: 8px; }
+  pre.raw-body { font-size: .78rem; white-space: pre-wrap; word-break: break-all; background: var(--tblr-code-bg, #f8f9fb); border-radius: 8px; padding: .65rem; margin: 0; }
 </style>
 </head>
-<body>
-<header class="top">
-  <span class="brand">gateway-local <small>· clone simulado do Pagar.me v5</small></span>
-  <nav class="tabs">
-    <a href="/dashboard/orders" {% if app.current_route in ['dash_orders','dash_order_show'] %}class="on"{% endif %}>Pedidos</a>
-    <a href="/dashboard/customers" {% if app.current_route in ['dash_customers','dash_customer_show'] %}class="on"{% endif %}>Clientes</a>
-    <a href="/dashboard/webhooks" {% if app.current_route in ['dash_webhooks','dash_webhooks_deliveries'] %}class="on"{% endif %}>Webhooks</a>
-    <a href="/dashboard/inbox" {% if app.current_route == 'dash_inbox' %}class="on"{% endif %}>Inbox</a>
-    <a href="/dashboard/api-keys" {% if app.current_route == 'dash_api_keys' %}class="on"{% endif %}>Chaves</a>
-  </nav>
-</header>
-<main>
-{% for label in ['success', 'warning', 'error'] %}
-  {% for message in app.flashes(label) %}
-    <div class="flash {{ label }}">{{ message }}</div>
-  {% endfor %}
-{% endfor %}
-{% block body %}{% endblock %}
-</main>
-<footer>ambiente de desenvolvimento — sem autenticação, bind local apenas</footer>
+<body class="layout-fluid">
+<script>
+(function(){var t=document.documentElement,k='gl-theme',apply=function(m){m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')};apply(localStorage.getItem(k)||'light')})();
+</script>
+{% set nav = {
+  orders:    {label: 'Pedidos',   icon: 'receipt', routes: ['dash_orders','dash_order_show'], href: '/dashboard/orders'},
+  customers: {label: 'Clientes',  icon: 'users',   routes: ['dash_customers','dash_customer_show'], href: '/dashboard/customers'},
+  webhooks:  {label: 'Webhooks',  icon: 'webhook', routes: ['dash_webhooks','dash_webhooks_deliveries'], href: '/dashboard/webhooks'},
+  inbox:     {label: 'Inbox',     icon: 'inbox',   routes: ['dash_inbox'], href: '/dashboard/inbox'},
+  keys:      {label: 'Chaves',    icon: 'key',     routes: ['dash_api_keys'], href: '/dashboard/api-keys'},
+} %}
+
+<div class="page">
+  <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+    <div class="container-xl">
+      <h1 class="navbar-brand mb-0">
+        <span>gateway-local</span>
+        <small class="d-block text-secondary fs-6 fw-normal">Pagar.me v5 simulator</small>
+      </h1>
+      <button class="navbar-toggler border-0 d-lg-none ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-expanded="false"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="sidebar-menu">
+        <ul class="navbar-nav pt-lg-3 mt-0">
+          {% for key, item in nav %}
+          <li class="nav-item">
+            <a class="nav-link {{ app.current_route in item.routes ? 'active' : '' }}" href="{{ item.href }}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">{{ i.icon(item.icon) }}</span>
+              <span class="nav-link-title">{{ item.label }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="mt-auto pb-3 px-3">
+          <div class="text-secondary fs-6">
+            <div class="mb-1">ambiente de desenvolvimento</div>
+            <a href="/core/v5/ping" target="_blank" class="link-secondary d-block">GET /core/v5/ping {{ i.icon('external-link', 13) }}</a>
+            <a href="https://github.com/fernandovaller/gateway-local" target="_blank" class="link-secondary d-block">repositório {{ i.icon('external-link', 13) }}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="page-wrapper">
+    <header class="page-header d-print-none">
+      <div class="container-xl">
+        <div class="row g-2 align-items-center">
+          <div class="col">
+            <div class="page-pretitle">{% block page_pretitle %}painel de simulação{% endblock %}</div>
+            <h2 class="page-title">{% block page_title %}gateway-local{% endblock %}</h2>
+          </div>
+          {% block page_actions %}{% endblock %}
+          <div class="col-auto">
+            <button id="theme-toggle" class="btn btn-icon btn-outline-secondary" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+              <span class="d-none d-dark-inline">{{ i.icon('sun') }}</span><span class="d-dark-none">{{ i.icon('moon') }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <div class="container-xl">
+        {% for label in ['success', 'warning', 'error'] %}
+          {% for message in app.flashes(label) %}
+            <div class="alert alert-{{ {'success': 'success', 'warning': 'warning', 'error': 'danger'}[label] }} alert-dismissible" role="alert">
+              <div>{{ message }}</div>
+              <a class="btn-close" data-bs-dismiss="alert" aria-label="fechar"></a>
+            </div>
+          {% endfor %}
+        {% endfor %}
+        {% block body %}{% endblock %}
+      </div>
+    </div>
+
+    <footer class="footer footer-transparent d-print-none">
+      <div class="container-xl text-center text-secondary">
+        gateway-local — clone simulado do Pagar.me Core v5 · UI por <a href="https://tabler.io" target="_blank" rel="noopener">Tabler</a> (MIT) · sem autenticação, bind local apenas
+      </div>
+    </footer>
+  </div>
+</div>
+
+<script src="/assets/tabler/tabler.min.js"></script>
+<script>
+(function(){var b=document.getElementById('theme-toggle');if(!b)return;var t=document.documentElement;k='gl-theme';b.addEventListener('click',function(){var m=t.getAttribute('data-bs-theme')==='dark'?'light':'dark';localStorage.setItem(k,m);m==='dark'?t.setAttribute('data-bs-theme','dark'):t.removeAttribute('data-bs-theme')})})();
+</script>
 </body>
 </html>

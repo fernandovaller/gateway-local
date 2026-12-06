@@ -1,41 +1,60 @@
 {% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import when %}
+{% block page_title %}Webhooks{% endblock %}
 {% block title %}Webhooks{% endblock %}
 {% block body %}
-<h1>Webhooks</h1>
-
-<div class="card">
-  <form method="post" action="/dashboard/webhooks">
-    <label>URL do endpoint (deve responder 2xx)</label>
-    <input type="url" name="url" placeholder="http://127.0.0.1:9999/inbox/meu-projeto" required>
-    <label>Eventos (vazio = todos)</label>
-    <div style="display:flex; flex-wrap:wrap; gap:.4rem .9rem; margin:.3rem 0 .8rem;">
-      {% for event in all_events %}
-        <label style="display:inline-flex; gap:.3rem; align-items:center; font-size:.82rem; color:var(--ink); margin:0">
-          <input type="checkbox" name="events[]" value="{{ event }}" {% if loop.first and all_events|length == 12 %}checked{% endif %}> {{ event }}
-        </label>
-      {% endfor %}
-    </div>
-    <button type="submit" class="primary">Registrar endpoint</button>
-  </form>
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="post" action="/dashboard/webhooks">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label">URL do endpoint (deve responder 2xx)</label>
+          <input type="url" name="url" class="form-control" placeholder="http://127.0.0.1:9999/inbox/meu-projeto" required>
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">Registrar endpoint</button>
+        </div>
+      </div>
+      <label class="form-label mt-3">Eventos (vazio = todos)</label>
+      <div class="row g-2">
+        {% for event in all_events %}
+          <div class="col-md-3 col-6">
+            <label class="form-check form-switch m-0">
+              <input type="checkbox" class="form-check-input" name="events[]" value="{{ event }}" {% if loop.first and all_events|length == 12 %}checked{% endif %}>
+              <span class="form-check-label fs-7">{{ event }}</span>
+            </label>
+          </div>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
 </div>
 
-<table>
-  <tr><th>Endpoint</th><th>Eventos</th><th>Estado</th><th>Criado (UTC)</th><th></th></tr>
-  {% for endpoint in endpoints %}
-  <tr>
-    <td><code>{{ endpoint.id }}</code><div class="mono">{{ endpoint.url }}</div></td>
-    <td class="muted">{{ endpoint.events|length ? endpoint.events|join(', ') : 'todos' }}</td>
-    <td>{% if endpoint.enabled %}<span class="badge b-ok">ativo</span>{% else %}<span class="badge b-gray">pausado</span>{% endif %}</td>
-    <td class="muted">{{ endpoint.createdAt|date('d/m H:i:s') }}</td>
-    <td>
-      <form class="inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/toggle"><button class="tiny">{{ endpoint.enabled ? 'Pausar' : 'Ativar' }}</button></form>
-      <form class="inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/delete"><button class="tiny danger">Excluir</button></form>
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="5" class="muted">Nenhum endpoint registrado.</td></tr>
-  {% endfor %}
-</table>
-
-<p><a href="/dashboard/webhooks/deliveries" class="btn tiny" style="padding:.4rem .8rem">Ver log de entregas →</a></p>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table text-nowrap">
+      <thead><tr><th>Endpoint</th><th>Eventos</th><th>Estado</th><th>Criado (UTC)</th><th></th></tr></thead>
+      <tbody>
+      {% for endpoint in endpoints %}
+        <tr>
+          <td><code>{{ endpoint.id }}</code><div class="fs-6">{{ endpoint.url }}</div></td>
+          <td class="text-secondary fs-7">{{ endpoint.events|length ? endpoint.events|join(', ') : 'todos' }}</td>
+          <td>{% if endpoint.enabled %}<span class="badge bg-green-lt">ativo</span>{% else %}<span class="badge bg-secondary-lt">pausado</span>{% endif %}</td>
+          <td>{{ when(endpoint.createdAt) }}</td>
+          <td class="text-end">
+            <form class="d-inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/toggle"><button class="btn btn-sm">{{ endpoint.enabled ? 'Pausar' : 'Ativar' }}</button></form>
+            <form class="d-inline" method="post" action="/dashboard/webhooks/{{ endpoint.id }}/delete"><button class="btn btn-sm btn-outline-danger">Excluir</button></form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-secondary">Nenhum endpoint registrado.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer">
+    <a href="/dashboard/webhooks/deliveries">Ver log de entregas →</a>
+    <span class="text-secondary fs-6 ms-3">entrega via <code>gateway:worker</code></span>
+  </div>
+</div>
 {% endblock %}

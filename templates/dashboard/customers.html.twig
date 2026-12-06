@@ -1,20 +1,27 @@
 {% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import status_badge, when %}
+{% block page_title %}Clientes{% endblock %}
 {% block title %}Clientes{% endblock %}
 {% block body %}
-<h1>Clientes</h1>
-<table>
-  <tr><th>Cliente</th><th>Documento</th><th>E-mail</th><th>Cartões</th><th>Criado (UTC)</th><th></th></tr>
-  {% for customer in customers %}
-  <tr>
-    <td><a href="/dashboard/customers/{{ customer.id }}"><code>{{ customer.id }}</code></a> {{ customer.name }}</td>
-    <td class="mono">{{ customer.documentType ?? '—' }} {{ customer.document ?? '' }}</td>
-    <td>{{ customer.email ?? '—' }}</td>
-    <td>{{ customer.cards|length }}</td>
-    <td class="muted">{{ customer.createdAt|date('d/m H:i:s') }}</td>
-    <td><a href="/dashboard/customers/{{ customer.id }}" class="tiny btn">Abrir</a></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="6" class="muted">Nenhum cliente ainda.</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table text-nowrap">
+      <thead><tr><th>Cliente</th><th>Documento</th><th>E-mail</th><th>Cartões</th><th>Criado (UTC)</th><th></th></tr></thead>
+      <tbody>
+      {% for customer in customers %}
+        <tr>
+          <td><a href="/dashboard/customers/{{ customer.id }}"><code>{{ customer.id }}</code></a><div>{{ customer.name }}</div></td>
+          <td class="fs-7">{{ customer.documentType ?? '—' }} {{ customer.document ?? '' }}</td>
+          <td>{{ customer.email ?? '—' }}</td>
+          <td>{{ customer.cards|length }}</td>
+          <td>{{ when(customer.createdAt) }}</td>
+          <td class="text-end"><a href="/dashboard/customers/{{ customer.id }}" class="btn btn-sm">Abrir</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-secondary">Nenhum cliente ainda.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

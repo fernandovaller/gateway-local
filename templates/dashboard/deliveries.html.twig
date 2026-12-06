@@ -1,33 +1,36 @@
 {% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import status_badge, when %}
+{% block page_title %}Log de entregas{% endblock %}
 {% block title %}Entregas de webhook{% endblock %}
-{% macro badge(status) %}
-  {% set cls = { 'delivered': 'b-ok', 'pending': 'b-warn', 'failed': 'b-err' } %}
-  {% set txt = { 'delivered': 'entregue', 'pending': 'pendente', 'failed': 'falhou' } %}
-  <span class="badge {{ cls[status]|default('b-gray') }}">{{ txt[status]|default(status) }}</span>
-{% endmacro %}
-
 {% block body %}
-<h1>Log de entregas <a class="btn tiny" href="/dashboard/webhooks" style="vertical-align:middle">← endpoints</a></h1>
-
-<table>
-  <tr><th>Evento</th><th>Envelope</th><th>Endpoint</th><th>Status</th><th>Tentativas</th><th>Resposta</th><th>Próxima tentativa (UTC)</th><th></th></tr>
-  {% for d in deliveries %}
-  <tr>
-    <td><code>{{ d.event }}</code><div class="muted">{{ d.createdAt|date('d/m H:i:s') }}</div></td>
-    <td class="mono" style="max-width:280px; word-break:break-all">{{ d.payload.type ?? '' }} · {{ d.entityId }}</td>
-    <td class="mono">{{ d.endpoint.url|default('—') }}</td>
-    <td>{{ _self.badge(d.status) }}</td>
-    <td>{{ d.attempts }}<span class="muted">/5</span></td>
-    <td class="mono">{{ d.lastResponseStatus ?? '—' }} <span class="muted">{{ (d.lastResponseBody ?? '')[:40] }}</span></td>
-    <td class="muted">{{ d.nextAttemptAt ? d.nextAttemptAt|date('H:i:s') : '—' }}</td>
-    <td>
-      {% if d.status != 'delivered' %}
-      <form class="inline" method="post" action="/dashboard/webhooks/deliveries/{{ d.id }}/resend"><button class="tiny">Reenviar</button></form>
-      {% endif %}
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="8" class="muted">Nenhuma entrega ainda — registre um endpoint e dispare eventos.</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr><th>Evento</th><th>Envelope</th><th>Endpoint</th><th>Status</th><th>Tentativas</th><th>Resposta</th><th>Próxima (UTC)</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for d in deliveries %}
+        <tr>
+          <td><code>{{ d.event }}</code><div>{{ when(d.createdAt) }}</div></td>
+          <td class="fs-7"><code>{{ d.payload.type ?? '' }}</code> · <span class="text-secondary">{{ d.entityId }}</span></td>
+          <td class="fs-7">{{ d.endpoint.url|default('—') }}</td>
+          <td>{{ status_badge(d.status) }}</td>
+          <td>{{ d.attempts }}<span class="text-secondary">/5</span></td>
+          <td class="fs-7"><code>{{ d.lastResponseStatus ?? '—' }}</code> <span class="text-secondary">{{ (d.lastResponseBody ?? '')[:40] }}</span></td>
+          <td>{{ when(d.nextAttemptAt) }}</td>
+          <td class="text-end">
+            {% if d.status != 'delivered' %}
+            <form class="d-inline" method="post" action="/dashboard/webhooks/deliveries/{{ d.id }}/resend"><button class="btn btn-sm">Reenviar</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-secondary">Nenhuma entrega ainda — registre um endpoint e dispare eventos.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer"><a href="/dashboard/webhooks">← endpoints</a></div>
+</div>
 {% endblock %}

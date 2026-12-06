@@ -1,59 +1,59 @@
 {% extends 'base.html.twig' %}
+{% import '_icons.html.twig' as i %}
+{% from 'dashboard/_macros.html.twig' import status_badge, money, when %}
+{% block page_title %}Pedidos{% endblock %}
 {% block title %}Pedidos{% endblock %}
 
-{% macro badge(status) %}
-  {% set cls = {
-    'paid': 'b-ok', 'captured': 'b-ok', 'delivered': 'b-ok', 'refunded': 'b-ok',
-    'pending': 'b-warn', 'pending_payment': 'b-warn', 'processing': 'b-warn', 'open': 'b-warn',
-    'failed': 'b-err', 'payment_failed': 'b-err',
-    'canceled': 'b-gray', 'voided': 'b-gray',
-  } %}
-  {% set txt = {
-    'payment_failed': 'falhou', 'pending_payment': 'pend. pgto', 'pending_refund': 'estorno pend.',
-    'open': 'aberto', 'paid': 'pago', 'processing': 'processando', 'canceled': 'cancelado',
-    'failed': 'falhou', 'pending': 'pendente', 'captured': 'capturado', 'refunded': 'estornado',
-  } %}
-  <span class="badge {{ cls[status]|default('b-gray') }}">{{ txt[status]|default(status) }}</span>
-{% endmacro %}
-
 {% block body %}
-<h1>Pedidos <span class="muted">({{ orders|length }})</span></h1>
-
 <div class="card">
-  <form method="get" action="/dashboard/orders" class="inline" style="display:flex; gap:.6rem; align-items:end; flex-wrap:wrap;">
-    <div>
-      <label>Status</label>
-      <select name="status">
-        <option value="">todos</option>
-        {% for s in available_statuses %}
-          <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s }}</option>
-        {% endfor %}
-      </select>
+  <div class="card-header">
+    <div class="row g-2 align-items-center">
+      <div class="col-auto">
+        <form method="get" action="/dashboard/orders" class="d-flex gap-2 align-items-center">
+          <select name="status" class="form-select form-select-sm">
+            <option value="">todos os status</option>
+            {% for s in available_statuses %}
+              <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-primary btn-sm">{{ i.icon('check', 15) }} Filtrar</button>
+          <a href="/dashboard/orders" class="btn btn-link btn-sm text-secondary">limpar</a>
+        </form>
+      </div>
+      <div class="col-auto ms-auto text-secondary">
+        <span class="fs-6">{{ orders|length }} pedido(s)</span>
+      </div>
     </div>
-    <button type="submit" class="tiny">Filtrar</button>
-    <a href="/dashboard/orders" class="muted" style="font-size:.8rem;">limpar</a>
-  </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Pedido</th><th>Status</th><th>Total</th><th>Método</th><th>Cliente</th><th>Criado (UTC)</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for order in orders %}
+        <tr>
+          <td>
+            <a href="/dashboard/orders/{{ order.id }}"><code>{{ order.id }}</code></a>
+            {% if order.code %}<div class="text-secondary fs-6 mono">{{ order.code }}</div>{% endif %}
+          </td>
+          <td>{{ status_badge(order.status) }}</td>
+          <td>{{ money(order.amount) }}{% if order.paidAmount > 0 %} <div class="text-secondary fs-6">pago {{ money(order.paidAmount) }}</div>{% endif %}</td>
+          <td>{{ order.charges|length ? order.charges|map(c => c.paymentMethod)|join(', ') : '—' }}</td>
+          <td>{{ order.customer.name|default('—') }}</td>
+          <td>{{ when(order.createdAt) }}</td>
+          <td class="text-end"><a href="/dashboard/orders/{{ order.id }}" class="btn btn-sm">Abrir</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-secondary">Nenhum pedido ainda — crie um via API ou curl.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer">
+    <span class="text-secondary fs-6">simule via <code>POST /core/v5/orders</code> — chaves na aba Chaves</span>
+  </div>
 </div>
-
-<table>
-  <tr>
-    <th>Pedido</th><th>Status</th><th>Total</th><th>Método</th><th>Cliente</th><th>Criado (UTC)</th><th></th>
-  </tr>
-  {% for order in orders %}
-  <tr>
-    <td>
-      <a href="/dashboard/orders/{{ order.id }}"><code>{{ order.id }}</code></a>
-      {% if order.code %}<div class="muted mono">{{ order.code }}</div>{% endif %}
-    </td>
-    <td>{{ _self.badge(order.status) }}</td>
-    <td>R$ {{ (order.amount/100)|number_format(2, ',', '.')}}{% if order.paidAmount > 0 %} <span class="muted">(pago {{ (order.paidAmount/100)|number_format(2, ',', '.') }})</span>{% endif %}</td>
-    <td>{{ order.charges|length ? order.charges|map(c => c.paymentMethod)|join(', ') : '—' }}</td>
-    <td>{{ order.customer.name|default('—') }}</td>
-    <td class="muted">{{ order.createdAt|date('d/m H:i:s') }}</td>
-    <td><a href="/dashboard/orders/{{ order.id }}" class="tiny btn">Abrir</a></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="7" class="muted">Nenhum pedido ainda — crie um via API ou curl.</td></tr>
-  {% endfor %}
-</table>
 {% endblock %}

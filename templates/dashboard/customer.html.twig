@@ -1,35 +1,44 @@
 {% extends 'base.html.twig' %}
+{% from 'dashboard/_macros.html.twig' import when %}
+{% block page_title %}Cliente {{ customer.name }}{% endblock %}
 {% block title %}Cliente {{ customer.id }}{% endblock %}
 {% block body %}
-<h1>Cliente <code>{{ customer.id }}</code> — {{ customer.name }}</h1>
-<div class="card">
-  <dl class="kv grid2">
-    <div>
-      <dt>Documento</dt><dd class="mono">{{ customer.documentType ?? '—' }} {{ customer.document ?? '' }}</dd>
-      <dt>E-mail</dt><dd>{{ customer.email ?? '—' }}</dd>
-      <dt>Tipo</dt><dd>{{ customer.type ?? '—' }}</dd>
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-6">
+        <div class="mb-1"><span class="text-secondary">Documento:</span> <code>{{ customer.documentType ?? '—' }} {{ customer.document ?? '' }}</code></div>
+        <div class="mb-1"><span class="text-secondary">E-mail:</span> {{ customer.email ?? '—' }}</div>
+        <div><span class="text-secondary">Tipo:</span> {{ customer.type ?? '—' }}</div>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-1"><span class="text-secondary">Endereço:</span> <code class="fs-7">{{ customer.address ? customer.address|json_encode : '—' }}</code></div>
+        <div class="mb-1"><span class="text-secondary">Telefones:</span> <code class="fs-7">{{ customer.phones ? customer.phones|json_encode : '—' }}</code></div>
+        <div><span class="text-secondary">Criado (UTC):</span> {{ when(customer.createdAt) }}</div>
+      </div>
     </div>
-    <div>
-      <dt>Endereço</dt><dd class="mono">{{ customer.address ? customer.address|json_encode : '—' }}</dd>
-      <dt>Telefones</dt><dd class="mono">{{ customer.phones ? customer.phones|json_encode : '—' }}</dd>
-      <dt>Criado (UTC)</dt><dd class="muted">{{ customer.createdAt|date('d/m/Y H:i:s') }}</dd>
-    </div>
-  </dl>
+  </div>
 </div>
 
-<h2>Cartões no vault</h2>
-<table>
-  <tr><th>Cartão</th><th>Bandeira</th><th>Validade</th><th>Status</th><th>Label</th></tr>
-  {% for card in customer.cards %}
-  <tr>
-    <td><code>{{ card.id }}</code><div class="muted mono">…{{ card.firstSixDigits }}••••••{{ card.lastFourDigits }}</div></td>
-    <td>{{ card.brand }}</td>
-    <td>{{ '%02d'|format(card.expMonth) }}/{{ card.expYear }}</td>
-    <td class="muted">{{ card.status }}</td>
-    <td>{{ card.label ?? '—' }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="5" class="muted">Nenhum cartão salvo.</td></tr>
-  {% endfor %}
-</table>
+<div class="page-title mb-2">Cartões no vault</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table text-nowrap">
+      <thead><tr><th>Cartão</th><th>Bandeira</th><th>Validade</th><th>Status</th><th>Label</th></tr></thead>
+      <tbody>
+      {% for card in customer.cards %}
+        <tr>
+          <td><code>{{ card.id }}</code><div class="text-secondary fs-6 mono">…{{ card.firstSixDigits }}••••••{{ card.lastFourDigits }}</div></td>
+          <td>{{ card.brand }}</td>
+          <td>{{ '%02d'|format(card.expMonth) }}/{{ card.expYear }}</td>
+          <td>{{ card.status }}</td>
+          <td>{{ card.label ?? '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-secondary">Nenhum cartão salvo.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
